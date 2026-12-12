@@ -1,0 +1,103 @@
+/* Gold dust bokeh + wax seal sheen for the invitation opening screen. */
+
+.gold-dust {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(247, 231, 188, 0.95) 0%,
+    rgba(213, 183, 122, 0.35) 55%,
+    rgba(213, 183, 122, 0) 72%
+  );
+  animation-name: gold-dust-float;
+  animation-duration: var(--dust-duration, 10s);
+  animation-delay: var(--dust-delay, 0s);
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes gold-dust-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  18% {
+    opacity: var(--dust-opacity, 0.7);
+  }
+  82% {
+    opacity: var(--dust-opacity, 0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dust-drift, 14px), -52px, 0);
+  }
+}
+
+/* Embossed metallic wax seal */
+.wax-seal {
+  position: relative;
+  overflow: hidden;
+  animation: wax-seal-pulse 2.6s ease-in-out infinite;
+}
+
+.wax-seal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 248, 220, 0.38) 47%,
+    transparent 62%
+  );
+  background-size: 260% 260%;
+  animation: wax-seal-sheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes wax-seal-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes wax-seal-sheen {
+  0%,
+  100% {
+    background-position: 130% 0;
+  }
+  50% {
+    background-position: -30% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-dust {
+    display: none;
+  }
+  .wax-seal,
+/* Brushed-metal texture layer */
+.wax-seal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.07) 0 2px,
+    rgba(90, 64, 24, 0.05) 2px 5px
+  );
+  pointer-events: none;
+}
+
+.wax-seal::after {
+    animation: none;
+  }
+}

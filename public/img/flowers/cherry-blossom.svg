@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <radialGradient id="cb" cx="50%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#FFF5F7"/>
+      <stop offset="45%" stop-color="#FBD9E2"/>
+      <stop offset="78%" stop-color="#F6BCCB"/>
+      <stop offset="100%" stop-color="#EFA9BE"/>
+    </radialGradient>
+    <radialGradient id="cbCenter" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#F8D98A"/>
+      <stop offset="100%" stop-color="#D9A441"/>
+    </radialGradient>
+    <radialGradient id="cbShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#B76E87" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#B76E87" stop-opacity="0"/>
+    </radialGradient>
+    <path id="cbPetal" d="M50 46 C39 31 34 17 40 9 C43 5 47 6 50 13 C53 6 57 5 60 9 C66 17 61 31 50 46 Z"/>
+  </defs>
+  <ellipse cx="50" cy="52" rx="30" ry="28" fill="url(#cbShadow)"/>
+  <g>
+    <g transform="rotate(0 50 48)"><use href="#cbPetal" fill="url(#cb)"/><path d="M50 44 C47 32 46 22 50 14" fill="none" stroke="#E58CA6" stroke-opacity="0.45" stroke-width="1.2"/></g>
+    <g transform="rotate(72 50 48)"><use href="#cbPetal" fill="url(#cb)" opacity="0.94"/><path d="M50 44 C47 32 46 22 50 14" fill="none" stroke="#E58CA6" stroke-opacity="0.4" stroke-width="1.2"/></g>
+    <g transform="rotate(144 50 48)"><use href="#cbPetal" fill="url(#cb)" opacity="0.9"/><path d="M50 44 C47 32 46 22 50 14" fill="none" stroke="#E58CA6" stroke-opacity="0.38" stroke-width="1.2"/></g>
+    <g transform="rotate(216 50 48)"><use href="#cbPetal" fill="url(#cb)" opacity="0.94"/><path d="M50 44 C47 32 46 22 50 14" fill="none" stroke="#E58CA6" stroke-opacity="0.4" stroke-width="1.2"/></g>
+    <g transform="rotate(288 50 48)"><use href="#cbPetal" fill="url(#cb)" opacity="0.9"/><path d="M50 44 C47 32 46 22 50 14" fill="none" stroke="#E58CA6" stroke-opacity="0.38" stroke-width="1.2"/></g>
+  </g>
+  <circle cx="50" cy="48" r="5.5" fill="url(#cbCenter)"/>
+  <g fill="#B57E2E" opacity="0.85">
+    <circle cx="50" cy="40.5" r="1.4"/><circle cx="55" cy="43" r="1.4"/><circle cx="57" cy="48" r="1.4"/><circle cx="55" cy="53" r="1.4"/>
+    <circle cx="50" cy="55.5" r="1.4"/><circle cx="45" cy="53" r="1.4"/><circle cx="43" cy="48" r="1.4"/><circle cx="45" cy="43" r="1.4"/>
+  </g>
+</svg>

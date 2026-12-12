@@ -1,0 +1,68 @@
+/* Luxury romantic falling flowers (home page only).
+   Realistic transparent SVG blossoms/petals with a soft shadow.
+   A fixed, non-interactive layer above page backgrounds but below the
+   navbar / music player (z-40) and the invitation envelope (z-50). */
+.falling-flowers {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.falling-flower {
+  position: absolute;
+  top: -28px;
+  display: block;
+  animation-name: flower-fall;
+  animation-duration: var(--flower-duration, 12s);
+  animation-delay: var(--flower-delay, 0s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.falling-flower__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  filter: drop-shadow(0 2px 3px rgba(122, 64, 84, 0.18));
+}
+
+@keyframes flower-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -4vh, 0) rotate(var(--flower-rotation, 0deg));
+  }
+  8% {
+    opacity: var(--flower-opacity, 0.75);
+  }
+  25% {
+    transform: translate3d(var(--flower-sway, 28px), 28vh, 0)
+      rotate(calc(var(--flower-rotation, 0deg) + var(--flower-spin25, 90deg)));
+  }
+  50% {
+    transform: translate3d(calc(var(--flower-sway, 28px) * -1), 56vh, 0)
+      rotate(calc(var(--flower-rotation, 0deg) + var(--flower-spin50, 180deg)));
+  }
+  75% {
+    transform: translate3d(var(--flower-sway, 28px), 84vh, 0)
+      rotate(calc(var(--flower-rotation, 0deg) + var(--flower-spin75, 270deg)));
+  }
+  92% {
+    opacity: var(--flower-opacity, 0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 112vh, 0)
+      rotate(calc(var(--flower-rotation, 0deg) + var(--flower-spin, 360deg)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .falling-flowers {
+    display: none;
+  }
+}

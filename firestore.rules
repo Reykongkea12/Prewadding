@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// IMPORTANT: replace admin@example.com with the email of the admin user you
+// created in Firebase Authentication (same value as VITE_ADMIN_EMAIL).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'admin@example.com';
+    }
+
+    function guestExists(id) {
+      return exists(/databases/$(database)/documents/guests/$(id));
+    }
+
+    // The guest document ID *is* the invitationId (12 random characters).
+    // A guest can read a single document if they know the ID (get),
+    // but nobody except the admin can list the collection (no enumeration).
+    match /guests/{invitationId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['rsvpStatus', 'updatedAt'])
+            && request.resource.data.rsvpStatus in ['confirmed', 'declined']);
+    }
+
+    // A guest may only create an RSVP for their own, existing invitation.
+    match /rsvps/{rsvpId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        || (request.resource.data.keys().hasOnly(
+              ['guestId', 'invitationId', 'attendance', 'guestCount', 'message', 'submittedAt'])
+            && request.resource.data.invitationId is string
+            && guestExists(request.resource.data.invitationId)
+            && request.resource.data.guestId == request.resource.data.invitationId
+            && request.resource.data.attendance in ['confirmed', 'declined']
+            && request.resource.data.guestCount is int
+            && request.resource.data.guestCount >= 0
+            && request.resource.data.guestCount <= 10
+            && request.resource.data.message is string
+            && request.resource.data.message.size() <= 1000
+            && request.resource.data.submittedAt == request.time);
+    }
+
+    // A guest may only create a wish (always unapproved) for their own invitation.
+    match /wishes/{wishId} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        || (request.resource.data.keys().hasOnly(
+              ['guestId', 'invitationId', 'wish', 'isApproved', 'createdAt'])
+            && request.resource.data.invitationId is string
+            && guestExists(request.resource.data.invitationId)
+            && request.resource.data.guestId == request.resource.data.invitationId
+            && request.resource.data.wish is string
+            && request.resource.data.wish.size() > 0
+            && request.resource.data.wish.size() <= 1000
+            && request.resource.data.isApproved == false
+            && request.resource.data.createdAt == request.time);
+    }
+  }
+}
