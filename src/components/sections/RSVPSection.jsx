@@ -104,15 +104,6 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
           </p>
         </div>
 
-        {!guest && (
-          <div className="mb-8 border border-[#D5B77A]/50 bg-[#2A2018] p-4 flex items-start gap-3 text-xs sm:text-sm text-[#D5B77A]">
-            <Info className="w-5 h-5 shrink-0 mt-0.5" />
-            <p className={lang === 'kh' ? 'font-khmer leading-relaxed' : 'leading-relaxed'}>
-              {t.rsvp.demoNotice}
-            </p>
-          </div>
-        )}
-
         {previousNote && !submittedEntry && (
           <div className="mb-8 border border-[#D5B77A]/50 bg-[#2A2018] p-4 flex items-start gap-3 text-xs sm:text-sm text-[#D5B77A]">
             <Info className="w-5 h-5 shrink-0 mt-0.5" />

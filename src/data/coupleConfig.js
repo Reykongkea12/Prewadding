@@ -32,9 +32,16 @@ export const COUPLE_CONFIG = {
     nameKh: 'វិមានអង្គរហ្គ្រេន',
     addressEn: 'Kep, Kep Province, CAMBODIA',
     addressKh: 'ក្រុងកែប ខេត្តកែប ព្រះរាជាណាចក្រកម្ពុជា',
-    googleMapsUrl: 'https://maps.app.goo.gl/W5v4v5i39A2CMMDT7',
+    // Venue coordinates shown by the interactive map (marker position).
+    // Resolved from the venue Google Maps link (googleMapsUrl below):
+    // https://maps.app.goo.gl/gk8QXUEmE1JMfUXw8 -> @10.562927,104.283491 (Kep)
+    // Update these two values together with the address above if the venue moves.
+    latitude: 10.562927,
+    longitude: 104.283491,
+    googleMapsUrl: 'https://maps.app.goo.gl/gk8QXUEmE1JMfUXw8',
+    // Fallback embed, used only if latitude/longitude above are removed.
     googleMapsEmbedUrl:
-      'https://www.openstreetmap.org/export/embed.html?bbox=103.845%2C13.402%2C103.885%2C13.425&layer=mapnik&marker=13.4125%2C103.8670',
+      'https://www.openstreetmap.org/export/embed.html?bbox=104.279491%2C10.560427%2C104.287491%2C10.565427&layer=mapnik&marker=10.562927%2C104.283491',
   },
 
   // ABA Pay gift card. Shown only when a guest declines the RSVP.
@@ -43,7 +50,7 @@ export const COUPLE_CONFIG = {
     bankName: 'ABA Bank',
     accountNumber: '', // e.g. '000 123 456' (row hidden while empty)
     abaPayLink: '', // paste your ABA payment link (button hidden while empty)
-    qrImage: '/images/khqr-couple.png', // put your KHQR image in public/images/
+    qrImage: '/public/images/image.png', // put your KHQR image in public/images/
   },
 
   // YouTube video ID used by the music player

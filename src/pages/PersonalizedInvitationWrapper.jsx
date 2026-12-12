@@ -16,7 +16,8 @@ import { GuestService } from '../services/guestStorage';
  *  loading -> (not found | error | envelope "Dear <name>" -> full invitation page)
  */
 export default function PersonalizedInvitationWrapper() {
-  const { invitationId } = useParams();
+  const { invitationId: routeInvitationId, guestId } = useParams();
+  const invitationId = routeInvitationId || guestId;
   const [lang, setLang] = useState('en');
   const [envelopeOpen, setEnvelopeOpen] = useState(true);
   const [state, setState] = useState({ status: 'loading', guest: null });

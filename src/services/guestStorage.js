@@ -32,6 +32,7 @@ const LEGACY_RSVPS_KEY = 'khmer_wedding_rsvps';
 const LEGACY_WISHES_KEY = 'khmer_wedding_wishes';
 
 const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
+export const GUEST_CATEGORIES = ['Family', 'Friend', 'VIP', 'Other'];
 const MAX_NAME_LENGTH = 80;
 const MAX_TEXT_LENGTH = 1000;
 
@@ -90,6 +91,7 @@ function normalizeGuest(raw = {}, fallbackId = '') {
     invitationId,
     name: String(raw.name || '').trim(),
     phone: String(raw.phone || '').trim(),
+    category: GUEST_CATEGORIES.includes(raw.category) ? raw.category : 'Other',
     createdAt: toISO(raw.createdAt) || nowISO(),
     updatedAt: toISO(raw.updatedAt) || toISO(raw.createdAt) || nowISO(),
     invitationLink: raw.invitationLink || '',
@@ -235,6 +237,7 @@ export function addGuest(input, maybePhone) {
     invitationId,
     name,
     phone,
+    category: GUEST_CATEGORIES.includes(data.category) ? data.category : 'Other',
     createdAt: timestamp,
     updatedAt: timestamp,
     invitationLink: buildInvitationLink(invitationId),
@@ -256,6 +259,9 @@ export function updateGuest(id, patch = {}) {
   if (index === -1) throw new Error('Guest not found.');
   if (patch && patch.name !== undefined) guests[index].name = validateName(patch.name);
   if (patch && patch.phone !== undefined) guests[index].phone = validatePhone(patch.phone);
+  if (patch && patch.category !== undefined && GUEST_CATEGORIES.includes(patch.category)) {
+    guests[index].category = patch.category;
+  }
   guests[index].updatedAt = nowISO();
   writeGuests(guests);
   return withLink(guests[index]);

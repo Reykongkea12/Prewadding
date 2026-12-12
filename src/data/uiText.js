@@ -62,14 +62,12 @@ export const UI_TEXT = {
       eyebrow: 'VENUE & DIRECTIONS',
       title: 'Finding the Celebration',
       directionsBtn: 'Get Directions on Google Maps',
-      mapNote: 'Interactive location preview — update exact coordinates in COUPLE_CONFIG.',
+      mapNote: 'Interactive map — venue coordinates are set in COUPLE_CONFIG (venue.latitude / venue.longitude).',
     },
     rsvp: {
       eyebrow: 'KINDLY RESPOND',
       title: 'Reserve Your Place',
       subtitle: 'Your presence is the greatest blessing on our special day.',
-      demoNotice:
-        'Frontend Demonstration Notice: Submissions are stored only in temporary browser memory for preview purposes and are not permanently saved or sent to a server.',
       fullName: 'Guest Full Name',
       fullNamePlaceholder: 'Enter your full name',
       attendance: 'Will You Attend?',
@@ -189,14 +187,12 @@ export const UI_TEXT = {
       eyebrow: 'ទីតាំង និងផែនទី',
       title: 'ទីតាំងប្រារព្ធពិធី',
       directionsBtn: 'បើកផែនទី Google Maps',
-      mapNote: 'ផែនទីបង្ហាញទីតាំង — សូមកែប្រែតំណភ្ជាប់ Google Maps ក្នុង COUPLE_CONFIG។',
+      mapNote: 'ផែនទីបង្ហាញទីតាំង — កូអរដោនេទីតាំងត្រូវបានកំណត់ក្នុង COUPLE_CONFIG (venue.latitude / venue.longitude)។',
     },
     rsvp: {
       eyebrow: 'ការឆ្លើយតបការអញ្ជើញ',
       title: 'សូមបញ្ជាក់វត្តមានរបស់លោកអ្នក',
       subtitle: 'វត្តមានដ៏ឧត្តុង្គឧត្តមរបស់លោកអ្នក គឺជាកិត្តិយសដ៏ធំធេងសម្រាប់គ្រួសារយើងខ្ញុំ។',
-      demoNotice:
-        'សម្គាល់៖ នេះជាគេហទំព័របង្ហាញផ្នែកខាងមុខ (Frontend-Only) ទិន្នន័យដែលបានបញ្ចូលត្រូវបានរក្សាទុកបណ្តោះអាសន្នក្នុងកម្មវិធីប៉ុណ្ណោះ មិនត្រូវបានរក្សាទុកអចិន្ត្រៃយ៍ទេ។',
       fullName: 'ឈ្មោះពេញរបស់ភ្ញៀវកិត្តិយស',
       fullNamePlaceholder: 'សូមបញ្ចូលឈ្មោះរបស់លោកអ្នក',
       attendance: 'តើលោកអ្នកនឹងអញ្ជើញចូលរួមដែរឬទេ?',

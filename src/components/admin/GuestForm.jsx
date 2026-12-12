@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { X, Loader2 } from 'lucide-react';
 
+import { GUEST_CATEGORIES } from '../../services/guestStorage';
+
 const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
 
 /**
@@ -8,14 +10,18 @@ const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
  * `initial` = guest object when editing, null when adding.
  */
 export default function GuestForm({ open, initial, onClose, onSubmit }) {
-  const [values, setValues] = useState({ name: '', phone: '' });
+  const [values, setValues] = useState({ name: '', phone: '', category: 'Other' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
     if (open) {
-      setValues({ name: initial?.name || '', phone: initial?.phone || '' });
+      setValues({
+        name: initial?.name || '',
+        phone: initial?.phone || '',
+        category: GUEST_CATEGORIES.includes(initial?.category) ? initial.category : 'Other',
+      });
       setErrors({});
       setSubmitError('');
       setSaving(false);
@@ -41,7 +47,7 @@ export default function GuestForm({ open, initial, onClose, onSubmit }) {
     setSaving(true);
     setSubmitError('');
     try {
-      await onSubmit({ name: values.name, phone: values.phone });
+      await onSubmit({ name: values.name, phone: values.phone, category: values.category });
     } catch (err) {
       console.error(err);
       setSubmitError(err.message || 'Could not save the guest. Please try again.');
@@ -113,6 +119,24 @@ export default function GuestForm({ open, initial, onClose, onSubmit }) {
               placeholder="e.g. 012 345 678"
             />
             {errors.phone && <p className="mt-1.5 text-xs text-red-700">{errors.phone}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="guest-category" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
+              Guest category
+            </label>
+            <select
+              id="guest-category"
+              value={values.category}
+              onChange={(e) => setValues({ ...values, category: e.target.value })}
+              className={inputClass(false)}
+            >
+              {GUEST_CATEGORIES.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

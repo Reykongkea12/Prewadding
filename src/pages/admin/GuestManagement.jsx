@@ -4,6 +4,7 @@ import { Plus, Search } from 'lucide-react';
 import PageHeader, { LoadState } from '../../components/admin/PageHeader';
 import GuestTable from '../../components/admin/GuestTable';
 import GuestForm from '../../components/admin/GuestForm';
+import GuestQrModal from '../../components/admin/GuestQrModal';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Toast, { useToast } from '../../components/admin/Toast';
 import useAsyncData from '../../hooks/useAsyncData';
@@ -29,6 +30,7 @@ export default function GuestManagement() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [qrGuest, setQrGuest] = useState(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -89,6 +91,10 @@ export default function GuestManagement() {
     const ok = await copyText(buildInvitationLink(guest.invitationId));
     show(ok ? `Link copied for ${guest.name}` : 'Could not copy the link', ok ? 'success' : 'error');
     if (ok) rememberShare(guest, 'copy');
+  };
+
+  const handleViewInvitation = (guest) => {
+    window.open(buildInvitationLink(guest.invitationId), '_blank', 'noopener,noreferrer');
   };
 
   const handleShare = async (guest, channel) => {
@@ -185,6 +191,8 @@ export default function GuestManagement() {
               onDelete={setDeleting}
               onCopy={handleCopy}
               onShare={handleShare}
+              onQr={setQrGuest}
+              onViewInvitation={handleViewInvitation}
             />
           </>
         )}
@@ -196,6 +204,8 @@ export default function GuestManagement() {
         onClose={() => setFormOpen(false)}
         onSubmit={handleSave}
       />
+
+      <GuestQrModal guest={qrGuest} onClose={() => setQrGuest(null)} onNotify={show} />
 
       <ConfirmDialog
         open={Boolean(deleting)}

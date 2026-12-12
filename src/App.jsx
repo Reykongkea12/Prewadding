@@ -39,6 +39,7 @@ export default function App() {
 
         {/* Personal invitation (outside the main site wrapper) */}
         <Route path="/invitation/:invitationId" element={<PersonalizedInvitationWrapper />} />
+        <Route path="/invite/:guestId" element={<PersonalizedInvitationWrapper />} />
 
         {/* Admin */}
         <Route path="/admin/login" element={<AdminLogin />} />

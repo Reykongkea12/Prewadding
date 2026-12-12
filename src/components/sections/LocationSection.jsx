@@ -8,6 +8,17 @@ import { KhmerLotusMotif } from '../ornaments/KhmerOrnaments';
 const LocationSection = ({ lang }) => {
   const t = UI_TEXT[lang];
 
+  // Interactive OpenStreetMap centered on the venue coordinates from
+  // COUPLE_CONFIG. Falls back to the prebuilt embed URL if coordinates
+  // are missing from the config.
+  const { latitude, longitude, googleMapsEmbedUrl } = COUPLE_CONFIG.venue;
+  const hasCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
+  const fmt = (value) => Number(value.toFixed(6));
+  // Viewport spans ~870m (matching the Google Maps venue link), marker centered.
+  const mapEmbedUrl = hasCoords
+    ? `https://www.openstreetmap.org/export/embed.html?bbox=${fmt(longitude - 0.004)}%2C${fmt(latitude - 0.0025)}%2C${fmt(longitude + 0.004)}%2C${fmt(latitude + 0.0025)}&layer=mapnik&marker=${fmt(latitude)}%2C${fmt(longitude)}`
+    : googleMapsEmbedUrl;
+
   return (
     <section id="location" className="py-20 sm:py-28 px-4 sm:px-6 bg-[#FFFFFF] border-t border-[#D5B77A]/30">
       <div className="max-w-6xl mx-auto">
@@ -28,8 +39,8 @@ const LocationSection = ({ lang }) => {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          <div className="lg:col-span-5 bg-[#F8F4EC] border border-[#D5B77A] p-8 sm:p-10 flex flex-col justify-between">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+          <div className="bg-[#F8F4EC] border border-[#D5B77A] p-8 sm:p-10 flex flex-col justify-between">
             <div>
               <KhmerLotusMotif className="w-12 h-8 text-[#8C6B43] mb-5" />
               <h3 className="font-serif text-2xl text-[#34291F] mb-2">
@@ -72,13 +83,15 @@ const LocationSection = ({ lang }) => {
             </div>
           </div>
 
-          <div className="lg:col-span-7 border border-[#D5B77A] bg-[#F8F4EC] p-2 min-h-[340px]">
-            <iframe
-              title="Wedding Venue Map"
-              src={COUPLE_CONFIG.venue.googleMapsEmbedUrl}
-              className="w-full h-full min-h-[320px] border-0 grayscale-[20%] contrast-[95%]"
-              loading="lazy"
-            />
+          <div className="border border-[#D5B77A] bg-[#F8F4EC] p-2 sm:p-3 flex flex-col overflow-hidden min-h-[320px] md:min-h-0">
+            <div className="relative flex-1 min-h-[290px] md:min-h-0 border border-[#D5B77A]/50">
+              <iframe
+                title="Wedding Venue Map"
+                src={mapEmbedUrl}
+                className="absolute inset-0 w-full h-full border-0 grayscale-[20%] contrast-[95%]"
+                loading="lazy"
+              />
+            </div>
           </div>
         </div>
       </div>

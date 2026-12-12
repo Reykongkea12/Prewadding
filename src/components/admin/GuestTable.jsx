@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Pencil, Trash2, Share2, Send, MessageCircle, Phone } from 'lucide-react';
+import { Copy, Pencil, Trash2, Share2, Send, MessageCircle, Phone, QrCode, ExternalLink } from 'lucide-react';
 
 import StatusBadge from './StatusBadge';
 
@@ -14,7 +14,7 @@ const SHARE_OPTIONS = [
  * Guest list with copy-link, share menu, edit and delete actions.
  * The parent owns the data and the handlers; search filtering happens before this component.
  */
-export default function GuestTable({ guests, onEdit, onDelete, onCopy, onShare }) {
+export default function GuestTable({ guests, onEdit, onDelete, onCopy, onShare, onQr, onViewInvitation }) {
   const [menuFor, setMenuFor] = useState(null);
 
   return (
@@ -32,7 +32,14 @@ export default function GuestTable({ guests, onEdit, onDelete, onCopy, onShare }
         <tbody>
           {guests.map((guest) => (
             <tr key={guest.id} className="border-t border-[#D5B77A]/30 hover:bg-[#F8F4EC]/60">
-              <td className="px-4 py-3 font-medium text-[#34291F]">{guest.name}</td>
+              <td className="px-4 py-3">
+                <div className="font-medium text-[#34291F]">{guest.name}</div>
+                {guest.category && (
+                  <span className="mt-1 inline-block border border-[#D5B77A]/80 bg-[#F8F4EC] px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8C6B43]">
+                    {guest.category}
+                  </span>
+                )}
+              </td>
               <td className="hidden px-4 py-3 text-[#34291F]/80 sm:table-cell">{guest.phone || '—'}</td>
               <td className="px-4 py-3">
                 <StatusBadge status={guest.rsvpStatus} />
@@ -42,6 +49,26 @@ export default function GuestTable({ guests, onEdit, onDelete, onCopy, onShare }
               </td>
               <td className="px-4 py-3">
                 <div className="relative flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onQr?.(guest)}
+                    title="Generate QR code"
+                    aria-label={`QR code for ${guest.name}`}
+                    className="p-2 text-[#8C6B43] hover:bg-[#F1E9DA]"
+                  >
+                    <QrCode className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onViewInvitation?.(guest)}
+                    title="View invitation"
+                    aria-label={`View invitation for ${guest.name}`}
+                    className="p-2 text-[#8C6B43] hover:bg-[#F1E9DA]"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => onCopy(guest)}
