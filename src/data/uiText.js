@@ -116,7 +116,7 @@ export const UI_TEXT = {
       number: 'Account Number',
       copy: 'Copy account number',
       copied: 'Copied!',
-      qrMissing: 'Add your KHQR image to /public/images/khqr-couple.png',
+      qrMissing: 'ABA / KHQR: please add the QR image in Admin → Wedding Content.',
       thanks: 'Thank you for your love and blessings',
     },
     footer: {
@@ -241,7 +241,7 @@ export const UI_TEXT = {
       number: 'លេខគណនី',
       copy: 'ចម្លងលេខគណនី',
       copied: 'បានចម្លង!',
-      qrMissing: 'សូមដាក់រូបភាព KHQR ក្នុង /public/images/khqr-couple.png',
+      qrMissing: 'ABA / KHQR៖ សូមបន្ថែមរូបភាព QR ក្នុង Admin → មាតិកាអាពាហ៍ពិពាហ៍។',
       thanks: 'សូមអរគុណចំពោះក្តីស្រឡាញ់ និងពរជ័យរបស់លោកអ្នក',
     },
     footer: {

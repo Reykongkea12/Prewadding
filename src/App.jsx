@@ -11,6 +11,8 @@ import ProtectedRoute from './components/admin/ProtectedRoute';
 // Admin screens are lazy-loaded so guests never download them.
 const AdminLogin = lazy(() => import('./pages/admin/AdminLogin'));
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
+const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
+const WeddingContent = lazy(() => import('./pages/admin/WeddingContent'));
 const GuestManagement = lazy(() => import('./pages/admin/GuestManagement'));
 const InvitationHistory = lazy(() => import('./pages/admin/InvitationHistory'));
 const RsvpManagement = lazy(() => import('./pages/admin/RsvpManagement'));
@@ -45,7 +47,9 @@ export default function App() {
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/admin" element={<ProtectedRoute />}>
           <Route element={<AdminLayout />}>
-            <Route index element={<Navigate to="/admin/guests" replace />} />
+            <Route index element={<Dashboard />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="content" element={<WeddingContent />} />
             <Route path="guests" element={<GuestManagement />} />
             <Route path="history" element={<InvitationHistory />} />
             <Route path="rsvps" element={<RsvpManagement />} />

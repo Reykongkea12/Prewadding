@@ -7,6 +7,7 @@ import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Toast, { useToast } from '../../components/admin/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { clearAllGuests } from '../../services/guestStorage';
+import { isFirebaseConfigured } from '../../lib/firebase';
 import { getBaseUrl, setBaseUrl } from '../../lib/utils';
 
 export default function AdminSettings() {
@@ -81,16 +82,25 @@ export default function AdminSettings() {
           <dl className="grid gap-4 sm:grid-cols-2">
             <div>
               <dt className={label}>Data storage</dt>
-              <dd className="text-sm">Browser localStorage only — no backend or external database</dd>
+              <dd className="text-sm">
+                {isFirebaseConfigured
+                  ? 'Firebase Firestore + Storage (permanent, all devices) — guests/RSVPs/wishes still in this browser'
+                  : 'Browser localStorage only — no backend connected yet'}
+              </dd>
             </div>
             <div>
               <dt className={label}>Admin sign-in</dt>
-              <dd className="text-sm">Local demo login (admin / admin123)</dd>
+              <dd className="text-sm">
+                {isFirebaseConfigured
+                  ? 'Firebase Authentication (email + password, verified by Google)'
+                  : 'Local demo login only — configure Firebase for secure sign-in'}
+              </dd>
             </div>
           </dl>
           <p className="mt-4 text-xs leading-relaxed text-[#34291F]/70">
             Guest records live in this browser, so an invitation link opens for a guest in the same
             browser where it was created. Publishing the site does not copy this data to other devices.
+            Wedding Content edits (names, photos, ABA/QR) follow the storage shown above.
           </p>
         </section>
 

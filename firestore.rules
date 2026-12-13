@@ -60,5 +60,11 @@ service cloud.firestore {
             && request.resource.data.isApproved == false
             && request.resource.data.createdAt == request.time);
     }
+    // Wedding website content edited in Admin → Wedding Content.
+    // Public can read (the invitation site shows it), only admin may write.
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
   }
 }

@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { KhmerLotusMotif, KbachCornerOrnament } from '../../components/ornaments/KhmerOrnaments';
 
 export default function AdminLogin() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, firebaseMode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
@@ -17,7 +17,7 @@ export default function AdminLogin() {
   const redirectTo =
     location.state?.from?.startsWith('/admin') && location.state.from !== '/admin/login'
       ? location.state.from
-      : '/admin/guests';
+      : '/admin';
 
   if (isAuthenticated) return <Navigate to={redirectTo} replace />;
 
@@ -54,11 +54,12 @@ export default function AdminLogin() {
         <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
           <div>
             <label htmlFor="username" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
-              Username
+              {firebaseMode ? 'Admin Email' : 'Username'}
             </label>
             <input
               id="username"
-              type="text"
+              type={firebaseMode ? 'email' : 'text'}
+              placeholder={firebaseMode ? 'admin@example.com' : ''}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className={inputClass}
@@ -96,8 +97,10 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-[#34291F]/60">
-          Demo login: <strong>admin</strong> / <strong>admin123</strong>
+        <p className="mt-5 text-center text-xs leading-relaxed text-[#34291F]/60">
+          {firebaseMode
+            ? 'Sign in with the admin email created in Firebase Authentication.'
+            : 'Local demo mode (this browser only). Add Firebase keys in Vercel Environment Variables for secure, permanent admin login.'}
         </p>
 
         <p className="mt-6 text-center text-xs">
