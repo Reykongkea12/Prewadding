@@ -33,7 +33,36 @@ const EDITABLE_KEYS = [
 
 const isPlainObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
+// Vite serves public/ at the site root, so "/public/img/x.png" 404s on
+// Vercel/Linux. Normalize any saved Admin config (older saves may contain
+// /public/... paths) to the correct root-relative URL before applying it.
+function normalizeImageUrl(url) {
+  if (typeof url !== 'string') return url;
+  return url.startsWith('/public/') ? url.slice('/public'.length) : url;
+}
+
+function normalizeSavedConfig(saved) {
+  if (!saved || typeof saved !== 'object') return saved;
+  const clean = { ...saved };
+  if (typeof clean.heroImage === 'string') clean.heroImage = normalizeImageUrl(clean.heroImage);
+  if (isPlainObject(clean.gift) && typeof clean.gift.qrImage === 'string') {
+    clean.gift = { ...clean.gift, qrImage: normalizeImageUrl(clean.gift.qrImage) };
+  }
+  if (Array.isArray(clean.gallery)) {
+    clean.gallery = clean.gallery.map((item) =>
+      item && typeof item.url === 'string' ? { ...item, url: normalizeImageUrl(item.url) } : item
+    );
+  }
+  if (Array.isArray(clean.story)) {
+    clean.story = clean.story.map((item) =>
+      item && typeof item.image === 'string' ? { ...item, image: normalizeImageUrl(item.image) } : item
+    );
+  }
+  return clean;
+}
+
 function mergeInto(target, saved) {
+  saved = normalizeSavedConfig(saved);
   if (!saved || typeof saved !== 'object') return target;
   EDITABLE_KEYS.forEach((key) => {
     if (!(key in saved) || saved[key] === undefined) return;

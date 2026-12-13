@@ -191,7 +191,7 @@ export const COUPLE_CONFIG = {
       category: 'silk',
       titleEn: 'Royal Khmer Silk & Gold Brocade',
       titleKh: 'សម្លៀកបំពាក់ប្រពៃណីខ្មែរហូលផាមួង',
-      url: '/img/image copy.png',
+      url: '/img/image-copy.png',
       aspect: 'wide',
     },
     {
@@ -199,7 +199,7 @@ export const COUPLE_CONFIG = {
       category: 'courtyard',
       titleEn: 'Whispers Beneath Sandstone Arches',
       titleKh: 'ពាក្យសច្ចាក្រោមខ្លោងទ្វារថ្មភក់',
-      url: '/img/image copy 2.png',
+      url: '/img/image-copy-2.png',
       aspect: 'square',
     },
     {
@@ -207,7 +207,7 @@ export const COUPLE_CONFIG = {
       category: 'angkor',
       titleEn: 'Lotus Reflection at Sunrise',
       titleKh: 'ស្រមោលផ្កាឈូកនាពេលព្រឹកព្រលឹម',
-      url: '/img/image copy 4.png',
+      url: '/img/image-copy-4.png',
       aspect: 'tall',
     },
     {
@@ -215,7 +215,7 @@ export const COUPLE_CONFIG = {
       category: 'silk',
       titleEn: 'Handwoven Heritage',
       titleKh: 'សិល្បៈតម្បាញប្រពៃណីដូនតា',
-      url: '/img/image copy 3.png',
+      url: '/img/image-copy-3.png',
       aspect: 'square',
     },
     {
@@ -223,7 +223,7 @@ export const COUPLE_CONFIG = {
       category: 'courtyard',
       titleEn: 'Timeless Devotion',
       titleKh: 'ក្តីស្រឡាញ់អមតៈ',
-      url: '/img/image copy 5.png',
+      url: '/img/image-copy-5.png',
       aspect: 'wide',
     },
   ],
