@@ -50,7 +50,7 @@ export const COUPLE_CONFIG = {
     bankName: 'ABA Bank',
     accountNumber: '', // e.g. '000 123 456' (row hidden while empty)
     abaPayLink: '', // paste your ABA payment link (button hidden while empty)
-    qrImage: '/public/images/image copy.png', // KHQR image at public/images/image.png (served at /images/image.png)
+    qrImage: '/images/khmer-qr.png', // KHQR image at public/images/khmer-qr.png (served at /images/khmer-qr.png)
   },
 
   // YouTube video ID used by the music player
@@ -175,7 +175,7 @@ export const COUPLE_CONFIG = {
       category: 'angkor',
       titleEn: 'Houy Dalin & Lay Chrian',
       titleKh: 'ហួយ ដាលីន និង ឡាយ ជ្រាន',
-      url: '/public/images/first-date.png',
+      url: '/images/first-date.png',
       aspect: 'tall',
     },
     {
@@ -183,7 +183,7 @@ export const COUPLE_CONFIG = {
       category: 'angkor',
       titleEn: 'Golden Dawn at the Ancient Gallery',
       titleKh: 'ពន្លឺថ្ងៃរះនាថែវប្រាសាទបុរាណ',
-      url: '/public/images/first-meeting.png',
+      url: '/images/first-meeting.png',
       aspect: 'tall',
     },
     {
@@ -191,23 +191,23 @@ export const COUPLE_CONFIG = {
       category: 'silk',
       titleEn: 'Royal Khmer Silk & Gold Brocade',
       titleKh: 'សម្លៀកបំពាក់ប្រពៃណីខ្មែរហូលផាមួង',
-      url: '/public/images/image-copy.png',
-      aspect: 'wide',
+      url: '/images/image-copy.png',
+      aspect: 'tall',
     },
     {
       id: 3,
       category: 'courtyard',
       titleEn: 'Whispers Beneath Sandstone Arches',
       titleKh: 'ពាក្យសច្ចាក្រោមខ្លោងទ្វារថ្មភក់',
-      url: '/public/images/image-copy-2.png',
-      aspect: 'square',
+      url: '/images/image-copy-2.png',
+      aspect: 'tall',
     },
     {
       id: 4,
       category: 'angkor',
       titleEn: 'Lotus Reflection at Sunrise',
       titleKh: 'ស្រមោលផ្កាឈូកនាពេលព្រឹកព្រលឹម',
-      url: '/public/images/image-copy-4.png',
+      url: '/images/image-copy-4.png',
       aspect: 'tall',
     },
     {
@@ -215,15 +215,15 @@ export const COUPLE_CONFIG = {
       category: 'silk',
       titleEn: 'Handwoven Heritage',
       titleKh: 'សិល្បៈតម្បាញប្រពៃណីដូនតា',
-      url: '/public/images/image-copy-3.png',
-      aspect: 'square',
+      url: '/images/image-copy-3.png',
+      aspect: 'tall',
     },
     {
       id: 6,
       category: 'courtyard',
       titleEn: 'Timeless Devotion',
       titleKh: 'ក្តីស្រឡាញ់អមតៈ',
-      url: '/public/images/image-copy-5.png',
+      url: '/images/image-copy-5.png',
       aspect: 'wide',
     },
   ],

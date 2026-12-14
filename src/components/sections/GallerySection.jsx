@@ -1,15 +1,53 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ImageOff } from 'lucide-react';
 
 import { COUPLE_CONFIG } from '../../data/coupleConfig';
 import { UI_TEXT } from '../../data/uiText';
 import { AngkorSilhouetteDivider } from '../ornaments/KhmerOrnaments';
 
+const ASPECT_CLASSES = {
+  tall: 'aspect-[3/4]',
+  wide: 'aspect-[4/3]',
+  square: 'aspect-square',
+};
+
+const GalleryImage = ({ src, alt, className = '' }) => {
+  const [status, setStatus] = useState('loading');
+  return (
+    <div className="absolute inset-0">
+      {status !== 'error' && (
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('error')}
+          className={`h-full w-full object-cover transition-transform duration-700 ${className}`}
+        />
+      )}
+      {status === 'loading' && (
+        <div className="absolute inset-0 animate-pulse bg-[#D5B77A]/20" aria-hidden="true" />
+      )}
+      {status === 'error' && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F8F4EC] p-4 text-center">
+          <ImageOff className="h-8 w-8 text-[#8C6B43]" />
+          <span className="text-xs text-[#8C6B43]">Photo unavailable</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const GallerySection = ({ lang }) => {
   const t = UI_TEXT[lang];
   const [activeFilter, setActiveFilter] = useState('all');
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [lightboxFailed, setLightboxFailed] = useState(false);
+
+  useEffect(() => {
+    setLightboxFailed(false);
+  }, [lightboxIndex]);
 
   const filteredPhotos = useMemo(() => {
     if (activeFilter === 'all') return COUPLE_CONFIG.gallery;
@@ -34,7 +72,7 @@ const GallerySection = ({ lang }) => {
   const filterKeys = ['all', 'angkor', 'silk', 'courtyard'];
 
   return (
-    <section id="gallery" className="py-20 sm:py-28 px-4 sm:px-6 bg-[#FFFFFF] border-t border-[#D5B77A]/30">
+    <section id="gallery" className="py-20 sm:py-28 px-4 sm:px-6 bg-[#F8F4EC] border-t border-[#D5B77A]/30">
       <div className="max-w-7xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <p
@@ -86,13 +124,15 @@ const GallerySection = ({ lang }) => {
               onClick={() => setLightboxIndex(idx)}
               className="break-inside-avoid group relative cursor-pointer bg-[#F8F4EC] p-2.5 border border-[#D5B77A]/50 hover:border-[#8C6B43] transition-colors"
             >
-              <div className="relative overflow-hidden">
-                <img
+              <div
+                className={`relative overflow-hidden ${ASPECT_CLASSES[photo.aspect] || 'aspect-[4/3]'}`}
+              >
+                <GalleryImage
                   src={photo.url}
                   alt={lang === 'kh' ? photo.titleKh : photo.titleEn}
-                  loading="lazy"
-                  className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-105"
+                  className="group-hover:scale-105"
                 />
+              </div>
                 <div className="absolute inset-0 bg-[#34291F]/0 group-hover:bg-[#34291F]/35 transition-colors duration-500 flex items-end p-5">
                   <figcaption
                     className={`opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#F8F4EC] text-sm tracking-wide ${
@@ -102,7 +142,6 @@ const GallerySection = ({ lang }) => {
                     {lang === 'kh' ? photo.titleKh : photo.titleEn}
                   </figcaption>
                 </div>
-              </div>
             </motion.figure>
           ))}
         </div>
@@ -150,15 +189,25 @@ const GallerySection = ({ lang }) => {
               onClick={(e) => e.stopPropagation()}
               className="max-w-4xl max-h-[85vh] flex flex-col items-center"
             >
-              <img
-                src={filteredPhotos[lightboxIndex].url}
-                alt={
-                  lang === 'kh'
-                    ? filteredPhotos[lightboxIndex].titleKh
-                    : filteredPhotos[lightboxIndex].titleEn
-                }
-                className="max-h-[74vh] w-auto object-contain border border-[#D5B77A]/60 shadow-2xl"
-              />
+              {lightboxFailed ? (
+                <div className="flex flex-col items-center justify-center gap-3 max-w-md py-16 text-center">
+                  <ImageOff className="h-10 w-10 text-[#D5B77A]" />
+                  <p className="text-[#F8F4EC] text-sm">
+                    {lang === 'kh' ? 'រូបភាពមិនមាន' : 'Photo unavailable'}
+                  </p>
+                </div>
+              ) : (
+                <img
+                  src={filteredPhotos[lightboxIndex].url}
+                  alt={
+                    lang === 'kh'
+                      ? filteredPhotos[lightboxIndex].titleKh
+                      : filteredPhotos[lightboxIndex].titleEn
+                  }
+                  onError={() => setLightboxFailed(true)}
+                  className="max-h-[74vh] w-auto object-contain border border-[#D5B77A]/60 shadow-2xl"
+                />
+              )}
               <p
                 className={`mt-4 text-center text-[#F8F4EC] text-sm sm:text-base ${
                   lang === 'kh' ? 'font-khmer' : 'font-serif italic'
