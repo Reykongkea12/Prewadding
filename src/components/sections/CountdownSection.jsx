@@ -49,6 +49,15 @@ const CountdownSection = ({ lang }) => {
           >
             {t.countdown.title}
           </h2>
+          <p
+            className={`text-sm sm:text-base text-[#8C6B43] ${
+              lang === 'kh' ? 'font-khmer leading-relaxed' : 'font-serif'
+            }`}
+          >
+            {lang === 'kh'
+              ? COUPLE_CONFIG.weddingDateDisplay.kh
+              : COUPLE_CONFIG.weddingDateDisplay.en}
+          </p>
 
           <AngkorSilhouetteDivider className="w-64 sm:w-80 mx-auto my-6 text-[#D5B77A]" />
 

@@ -4,7 +4,9 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { COUPLE_CONFIG } from '../data/coupleConfig';
 import { db, storage, isFirebaseConfigured } from '../lib/firebase';
 
-export const SITE_CONFIG_STORAGE_KEY = 'khmer_wedding_site_config_v1';
+// v2: wedding date changed to Feb 12, 2027 — discard any stale v1 local
+// override so the new built-in date in coupleConfig.js always applies.
+export const SITE_CONFIG_STORAGE_KEY = 'khmer_wedding_site_config_v2';
 const SETTINGS_DOC = () => doc(db, 'settings', 'site');
 
 const deepClone = (value) => JSON.parse(JSON.stringify(value ?? {}));

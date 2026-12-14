@@ -16,10 +16,10 @@ export const COUPLE_CONFIG = {
     titleEn: 'Bride',
     titleKh: 'កូនក្រមុំ',
   },
-  weddingDateISO: '2027-02-14T07:00:00+07:00',
+  weddingDateISO: '2027-02-12T07:00:00+07:00',
   weddingDateDisplay: {
-    en: 'Sunday, February 14, 2027',
-    kh: 'ថ្ងៃអាទិត្យ ទី១៤ ខែកុម្ភៈ ឆ្នាំ២០២៧',
+    en: 'Friday, February 12, 2027',
+    kh: 'ថ្ងៃសុក្រ ទី១២ ខែកុម្ភៈ ឆ្នាំ២០២៧',
   },
   heroSubtitle: {
     en: 'Two hearts united beneath the timeless spires of Angkor',
@@ -50,7 +50,7 @@ export const COUPLE_CONFIG = {
     bankName: 'ABA Bank',
     accountNumber: '', // e.g. '000 123 456' (row hidden while empty)
     abaPayLink: '', // paste your ABA payment link (button hidden while empty)
-    qrImage: '/images/image.png', // KHQR image at public/images/image.png (served at /images/image.png)
+    qrImage: '/public/images/image copy.png', // KHQR image at public/images/image.png (served at /images/image.png)
   },
 
   // YouTube video ID used by the music player
@@ -183,7 +183,7 @@ export const COUPLE_CONFIG = {
       category: 'angkor',
       titleEn: 'Golden Dawn at the Ancient Gallery',
       titleKh: 'ពន្លឺថ្ងៃរះនាថែវប្រាសាទបុរាណ',
-      url: '/public/images/image.png',
+      url: '/public/images/first-meeting.png',
       aspect: 'tall',
     },
     {
