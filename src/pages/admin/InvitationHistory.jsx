@@ -4,11 +4,9 @@ import { Copy } from 'lucide-react';
 import PageHeader, { LoadState } from '../../components/admin/PageHeader';
 import StatusBadge from '../../components/admin/StatusBadge';
 import Toast, { useToast } from '../../components/admin/Toast';
-import useAsyncData from '../../hooks/useAsyncData';
+import useGuests from '../../hooks/useGuests';
 import { GuestService } from '../../services/guestStorage';
 import { buildInvitationLink, copyText, formatDateTime } from '../../lib/utils';
-
-const loadGuests = () => GuestService.list();
 
 const VIA_LABEL = {
   telegram: 'Telegram',
@@ -19,17 +17,17 @@ const VIA_LABEL = {
 };
 
 export default function InvitationHistory() {
-  const { data: guests, loading, error, reload } = useAsyncData(loadGuests);
+  const { data: guests, loading, error, reload } = useGuests();
   const { toast, show } = useToast();
 
-  const sharedCount = guests ? guests.filter((g) => g.lastSharedAt).length : 0;
+  const sharedCount = guests.filter((g) => g.lastSharedAt).length;
 
   const handleCopy = async (guest) => {
     const ok = await copyText(buildInvitationLink(guest.invitationId));
     show(ok ? `Link copied for ${guest.name}` : 'Could not copy the link', ok ? 'success' : 'error');
     if (ok) {
       await GuestService.markShared(guest.id, 'copy').catch(() => {});
-      reload();
+      // The onSnapshot listener updates the share history in real time.
     }
   };
 

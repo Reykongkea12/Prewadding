@@ -5,14 +5,10 @@ import PageHeader, { LoadState } from '../../components/admin/PageHeader';
 import StatusBadge from '../../components/admin/StatusBadge';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Toast, { useToast } from '../../components/admin/Toast';
-import useAsyncData from '../../hooks/useAsyncData';
-import { GuestService, WishService } from '../../services/guestStorage';
+import useGuests from '../../hooks/useGuests';
+import useWishes from '../../hooks/useWishes';
+import { WishService } from '../../services/guestStorage';
 import { formatDateTime } from '../../lib/utils';
-
-const load = async () => {
-  const [guests, wishes] = await Promise.all([GuestService.list(), WishService.list()]);
-  return { guests, wishes };
-};
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -21,27 +17,28 @@ const FILTERS = [
 ];
 
 export default function GuestWishes() {
-  const { data, loading, error, reload, setData } = useAsyncData(load);
+  const guestsHook = useGuests();
+  const wishesHook = useWishes();
+  const guests = guestsHook.data;
+  const allWishes = wishesHook.data;
+  const loading = guestsHook.loading || wishesHook.loading;
+  const error = guestsHook.error || wishesHook.error;
+  const reload = guestsHook.reload;
   const { toast, show } = useToast();
   const [filter, setFilter] = useState('all');
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const nameOf = (id) => data?.guests.find((g) => g.id === id)?.name || 'Deleted guest';
-  const wishes = data
-    ? data.wishes.filter((w) =>
-        filter === 'all' ? true : filter === 'approved' ? w.isApproved : !w.isApproved
-      )
-    : [];
+  const nameOf = (id) => guests.find((g) => g.id === id)?.name || 'Deleted guest';
+  const wishes = allWishes.filter((w) =>
+    filter === 'all' ? true : filter === 'approved' ? w.isApproved : !w.isApproved
+  );
 
   const toggleApproval = async (wish) => {
     const next = !wish.isApproved;
     try {
       await WishService.setApproved(wish.id, next);
-      setData((d) => ({
-        ...d,
-        wishes: d.wishes.map((w) => (w.id === wish.id ? { ...w, isApproved: next } : w)),
-      }));
+      // The onSnapshot listener updates the list in real time.
       show(next ? 'Wish approved' : 'Wish hidden');
     } catch (err) {
       console.error(err);
@@ -55,7 +52,6 @@ export default function GuestWishes() {
     try {
       await WishService.remove(deleting.id);
       show('Wish deleted');
-      await reload();
     } catch (err) {
       console.error(err);
       show(err.message || 'Could not delete the wish', 'error');

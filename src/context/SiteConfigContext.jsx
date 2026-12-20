@@ -7,9 +7,9 @@ const SiteConfigContext = createContext({ config: COUPLE_CONFIG, ready: false })
 
 export const useSiteConfig = () => useContext(SiteConfigContext);
 
-// Loads saved wedding content (Firebase settings/site, or this browser in
-// demo mode) and merges it into COUPLE_CONFIG before rendering the site, so
-// every existing section shows the Admin edits with its original design.
+// Loads saved wedding content (Firebase settings/site) and merges it into
+// COUPLE_CONFIG before rendering the site, so every existing section shows
+// the Admin edits with its original design.
 export function SiteConfigProvider({ children }) {
   const [ready, setReady] = useState(false);
 

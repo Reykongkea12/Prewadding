@@ -6,7 +6,7 @@ import { UI_TEXT } from '../../data/uiText';
 import { WishService } from '../../services/guestStorage';
 import { KhmerLotusMotif, KbachCornerOrnament } from '../ornaments/KhmerOrnaments';
 
-/** Personal-invitation only: saves the guest's blessing on their local guest record. */
+/** Personal-invitation only: saves the guest's blessing to Firestore under their invitation ID. */
 const WishSection = ({ lang, guest }) => {
   const t = UI_TEXT[lang].wishes;
   const [wish, setWish] = useState('');
@@ -29,7 +29,7 @@ const WishSection = ({ lang, guest }) => {
       setWish('');
     } catch (err) {
       console.error('Wish failed:', err);
-      setError(t.failed);
+      setError(err?.code === 'wish/already-submitted' ? t.alreadySent : t.failed);
     } finally {
       setSending(false);
     }

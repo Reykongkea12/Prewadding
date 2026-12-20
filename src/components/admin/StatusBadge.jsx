@@ -5,6 +5,13 @@ const STYLES = {
   declined: 'bg-rose-50 text-rose-800 border-rose-300',
   pending: 'bg-amber-50 text-amber-800 border-amber-300',
   approved: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+  pending_verification: 'bg-amber-50 text-amber-800 border-amber-300',
+  verified: 'bg-emerald-50 text-emerald-800 border-emerald-300',
+  rejected: 'bg-rose-50 text-rose-800 border-rose-300',
+};
+
+const LABELS = {
+  pending_verification: 'Pending Verification',
 };
 
 export default function StatusBadge({ status }) {
@@ -14,7 +21,7 @@ export default function StatusBadge({ status }) {
         STYLES[status] || STYLES.pending
       }`}
     >
-      {status}
+      {LABELS[status] || status}
     </span>
   );
 }

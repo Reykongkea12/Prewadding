@@ -110,7 +110,7 @@ export default function WeddingContent() {
       show(
         isFirebaseConfigured
           ? 'Saved permanently to Firebase. Everyone will see the changes.'
-          : 'Saved in this browser. Configure Firebase for permanent saving on all devices.'
+          : 'Firebase is not configured — add real Firebase keys so changes save for all devices.'
       );
     } catch (err) {
       show(err.message || 'Save failed.', 'error');
@@ -149,13 +149,13 @@ export default function WeddingContent() {
         {usingFirebaseStorage() ? (
           <p>
             <strong>Permanent saving is ON (Firebase).</strong> Uploaded photos go to Firebase
-            Storage and edits to Firestore — every guest sees your changes on any device.
+            Storage and edits to Firestore â€” every guest sees your changes on any device.
           </p>
         ) : (
           <p>
-            <strong>Demo saving (this browser only).</strong> Edits are kept in localStorage.
-            Add the Firebase keys in Vercel → Settings → Environment Variables (see
-            DEPLOY_VERCEL_KHMER.md) so changes are saved permanently for all devices.
+            <strong>Firebase not connected yet.</strong> Add the Firebase keys in Vercel â†’ Settings
+            â†’ Environment Variables (see DEPLOY_VERCEL_KHMER.md) so changes are saved in Firestore
+            for all devices.
           </p>
         )}
       </div>
@@ -259,7 +259,8 @@ export default function WeddingContent() {
         <section className={cardClass}>
           <h2 className="mb-1 font-serif text-lg">ABA Pay & QR gift · ការទូទាត់ ABA និង QR</h2>
           <p className="mb-4 text-sm text-[#34291F]/70">
-            Shown to a guest who declines the RSVP. Leave the account number empty to hide that row.
+            Shown in the public “Wedding Gift” section and to a guest who declines the RSVP. Leave the
+            account number empty to hide that row.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Account name">
@@ -426,7 +427,7 @@ export default function WeddingContent() {
         </section>
 
         {/* Save / preview / reset */}
-        <section className={`${cardClass} sticky bottom-4 z-10 shadow-lg`}>
+        <section className={`${cardClass} admin-bottom-nav-above sticky bottom-4 z-10 shadow-lg`}>
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" disabled={saving} className={btnClass}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

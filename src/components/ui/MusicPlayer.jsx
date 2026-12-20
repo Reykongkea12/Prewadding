@@ -150,7 +150,7 @@ const MusicPlayer = ({ lang }) => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-[#34291F]/95 text-[#F8F4EC] border border-[#D5B77A] px-3.5 py-2.5 shadow-xl backdrop-blur-md">
+    <div className="bottom-nav-above fixed right-5 z-40 flex items-center gap-2 bg-[#34291F]/95 text-[#F8F4EC] border border-[#D5B77A] px-3.5 py-2.5 shadow-xl backdrop-blur-md">
       <div ref={containerRef} className="hidden" aria-hidden="true" />
 
       <button

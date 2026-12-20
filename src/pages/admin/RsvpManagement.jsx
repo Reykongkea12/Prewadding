@@ -5,14 +5,10 @@ import PageHeader, { LoadState } from '../../components/admin/PageHeader';
 import StatusBadge from '../../components/admin/StatusBadge';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Toast, { useToast } from '../../components/admin/Toast';
-import useAsyncData from '../../hooks/useAsyncData';
+import useGuests from '../../hooks/useGuests';
+import useRsvps from '../../hooks/useRsvps';
 import { GuestService, RsvpService } from '../../services/guestStorage';
 import { formatDateTime } from '../../lib/utils';
-
-const load = async () => {
-  const [guests, rsvps] = await Promise.all([GuestService.list(), RsvpService.list()]);
-  return { guests, rsvps };
-};
 
 const TABS = [
   { key: 'all', label: 'All responses' },
@@ -22,19 +18,21 @@ const TABS = [
 ];
 
 export default function RsvpManagement() {
-  const { data, loading, error, reload } = useAsyncData(load);
+  const guestsHook = useGuests();
+  const rsvpsHook = useRsvps();
+  const guests = guestsHook.data;
+  const rsvps = rsvpsHook.data;
+  const loading = guestsHook.loading || rsvpsHook.loading;
+  const error = guestsHook.error || rsvpsHook.error;
+  const reload = guestsHook.reload;
   const { toast, show } = useToast();
   const [tab, setTab] = useState('all');
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const nameOf = (id) => data?.guests.find((g) => g.id === id)?.name || 'Deleted guest';
-  const pendingGuests = data ? data.guests.filter((g) => g.rsvpStatus === 'pending') : [];
-  const rows = data
-    ? tab === 'all'
-      ? data.rsvps
-      : data.rsvps.filter((r) => r.attendance === tab)
-    : [];
+  const nameOf = (id) => guests.find((g) => g.id === id)?.name || 'Deleted guest';
+  const pendingGuests = guests.filter((g) => g.rsvpStatus === 'pending');
+  const rows = tab === 'all' ? rsvps : rsvps.filter((r) => r.attendance === tab);
 
   const handleDelete = async () => {
     if (!deleting) return;
@@ -42,11 +40,11 @@ export default function RsvpManagement() {
     try {
       await RsvpService.remove(deleting.id);
       // Keep the guest's status in sync with their newest remaining response.
-      const remaining = data.rsvps.filter((r) => r.id !== deleting.id && r.invitationId === deleting.invitationId);
-      const guest = data.guests.find((g) => g.id === deleting.invitationId);
+      const remaining = rsvps.filter((r) => r.id !== deleting.id && r.invitationId === deleting.invitationId);
+      const guest = guests.find((g) => g.id === deleting.invitationId);
       if (guest) await GuestService.setRsvpStatus(guest.id, remaining[0]?.attendance || 'pending');
       show('RSVP deleted');
-      await reload();
+      // The onSnapshot listeners refresh the list in real time.
     } catch (err) {
       console.error(err);
       show(err.message || 'Could not delete the RSVP', 'error');
@@ -66,8 +64,8 @@ export default function RsvpManagement() {
             key === 'pending'
               ? pendingGuests.length
               : key === 'all'
-              ? data?.rsvps.length
-              : data?.rsvps.filter((r) => r.attendance === key).length;
+              ? rsvps.length
+              : rsvps.filter((r) => r.attendance === key).length;
           return (
             <button
               key={key}

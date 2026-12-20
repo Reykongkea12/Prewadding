@@ -20,7 +20,7 @@ export default function Toast({ toast }) {
   return (
     <div
       role="status"
-      className={`fixed bottom-5 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 border px-4 py-3 text-sm shadow-xl ${
+      className={`admin-bottom-nav-above fixed bottom-5 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 border px-4 py-3 text-sm shadow-xl ${
         isError
           ? 'border-red-300 bg-red-50 text-red-800'
           : 'border-[#D5B77A] bg-[#34291F] text-[#F8F4EC]'

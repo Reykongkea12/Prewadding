@@ -6,7 +6,7 @@ import { KhmerLotusMotif, AngkorSilhouetteDivider } from '../ornaments/KhmerOrna
 const Footer = ({ lang }) => {
   const t = UI_TEXT[lang];
   return (
-    <footer className="bg-[#34291F] text-[#F8F4EC] py-16 px-4 sm:px-6 border-t border-[#D5B77A]/40">
+    <footer className="bottom-nav-offset bg-[#34291F] text-[#F8F4EC] pt-16 px-4 sm:px-6 border-t border-[#D5B77A]/40">
       <div className="max-w-4xl mx-auto text-center">
         <KhmerLotusMotif className="w-14 h-9 mx-auto mb-6 text-[#D5B77A]" />
         <p className="font-khmer text-lg sm:text-xl text-[#D5B77A] mb-3 leading-relaxed">

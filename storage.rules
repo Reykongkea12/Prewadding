@@ -1,20 +1,43 @@
 rules_version = '2';
 
-// IMPORTANT: replace admin@example.com with the email of the admin user you
-// created in Firebase Authentication (same value as VITE_ADMIN_EMAIL).
+// The admin UID below MUST match VITE_ADMIN_UID (.env.local + Vercel),
+// ADMIN_UID in src/lib/firebase.js and the isAdmin() check in firestore.rules.
+// Authorization is by Firebase Auth UID only.
 service firebase.storage {
   match /b/{bucket}/o {
 
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == 'admin@example.com';
+        && request.auth.uid == 'thaehEVFolXeXkyfRytXmLYpcli2';
     }
 
-    // Wedding photos uploaded from Admin → Wedding Content.
-    // Public can view (guests need to see them), only admin may upload/change.
-    match /wedding/{allPaths=**} {
-      allow read: if true;
+    // Wedding images uploaded from Admin → Wedding Content. Folders used by
+    // the app: gift (ABA/KHQR image — the legacy "qr" folder name maps to
+    // "gift"), hero, gallery, story, photos. Public can view them; only admin
+    // may upload/change. Gift receipts (wedding/gift-receipts) are excluded
+    // here and handled by the stricter rule below.
+    match /wedding/{folder}/{fileName} {
+      allow read: if folder != 'gift-receipts';
       allow write: if isAdmin();
+    }
+
+    // Payment receipt screenshots uploaded by guests from the Remote Gift Form.
+    // - Anyone may create (upload) ONE new file in this folder only, and only
+    //   when it is a non-empty JPG/JPEG/PNG/WEBP image of at most 5 MB.
+    // - Guests cannot list/enumerate the folder (admin only), and cannot
+    //   overwrite or delete an uploaded receipt once created.
+    // - Files get unguessable unique names; their download URLs live in the
+    //   admin-only weddingGifts collection in Firestore.
+    match /wedding/gift-receipts/{fileName} {
+      allow get: if true;
+      allow list: if isAdmin();
+      // resource == null guarantees this is a brand-new file: an existing
+      // receipt can never be overwritten by a guest.
+      allow create: if resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+      allow update, delete: if isAdmin();
     }
   }
 }

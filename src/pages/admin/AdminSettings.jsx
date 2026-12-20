@@ -34,10 +34,10 @@ export default function AdminSettings() {
     navigate('/admin/login', { replace: true });
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     try {
-      clearAllGuests();
-      show('All guests, RSVPs and wishes were deleted from this browser.');
+      await clearAllGuests();
+      show('All guests, RSVPs and wishes were deleted from Firestore.');
     } catch (err) {
       show(err.message || 'Could not clear the stored data.', 'error');
     } finally {
@@ -84,8 +84,8 @@ export default function AdminSettings() {
               <dt className={label}>Data storage</dt>
               <dd className="text-sm">
                 {isFirebaseConfigured
-                  ? 'Firebase Firestore + Storage (permanent, all devices) — guests/RSVPs/wishes still in this browser'
-                  : 'Browser localStorage only — no backend connected yet'}
+                  ? 'Firebase Firestore + Storage (permanent, shared on all devices)'
+                  : 'Firebase not configured yet — add real Firebase keys to enable the central database'}
               </dd>
             </div>
             <div>
@@ -98,16 +98,16 @@ export default function AdminSettings() {
             </div>
           </dl>
           <p className="mt-4 text-xs leading-relaxed text-[#34291F]/70">
-            Guest records live in this browser, so an invitation link opens for a guest in the same
-            browser where it was created. Publishing the site does not copy this data to other devices.
-            Wedding Content edits (names, photos, ABA/QR) follow the storage shown above.
+            Guest records, invitation links, RSVPs, wishes and Wedding Content edits live in
+            Firebase Firestore, so an invitation link opens for a guest on any phone or browser.
+            Signing in from another device loads the same data.
           </p>
         </section>
 
         <section className={card}>
           <h2 className="mb-2 font-serif text-lg">Stored data</h2>
           <p className="mb-4 text-sm text-[#34291F]/70">
-            Remove every guest, RSVP and wish saved in this browser. This cannot be undone.
+            Remove every guest, RSVP and wish saved in Firestore. This cannot be undone.
           </p>
           <button
             type="button"
@@ -133,7 +133,7 @@ export default function AdminSettings() {
       <ConfirmDialog
         open={confirmClear}
         title="Delete all guest data?"
-        message="Every guest, invitation link, RSVP and wish stored in this browser will be permanently removed."
+        message="Every guest, invitation link, RSVP and wish stored in Firestore will be permanently removed."
         confirmLabel="Delete all"
         onConfirm={handleClearAll}
         onCancel={() => setConfirmClear(false)}

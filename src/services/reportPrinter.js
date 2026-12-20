@@ -4,7 +4,7 @@ import { COUPLE_CONFIG } from '../data/coupleConfig';
 /* ============================================================================
  * Admin PDF / print reports.
  *
- * Data comes only from the existing localStorage layer (guestStorage.js).
+ * Data comes from the Firestore layer (guestStorage.js / firestoreData.js).
  * Reports are rendered as a dedicated print document using a Khmer-compatible
  * web font (Noto Sans Khmer + Noto Serif Khmer) and opened in a new window,
  * where the browser's Print dialog saves a correctly-shaped Khmer PDF

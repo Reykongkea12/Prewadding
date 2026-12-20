@@ -1,50 +1,92 @@
 import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+
+import { db, firebaseConfigError, isFirebaseConfigured } from '../lib/firebase';
+import {
   generateInvitationId,
   buildInvitationLink,
   INVITATION_ID_REGEX,
 } from '../lib/utils';
+import {
+  ensureDataReady,
+  finalizeGuest,
+  getData,
+  mapGuest,
+  mapRsvp,
+  mapWish,
+  resetCache,
+} from './firestoreData';
 
 /* ============================================================================
- * Local guest storage (browser localStorage only — no backend or external database).
+ * Firestore-backed guest storage.
  *
- * One guest record per invited person:
- * {
- *   id: "abc123456789",               // invitationId (also used as its own id)
- *   invitationId: "abc123456789",
- *   name: "Sok Dara",
- *   phone: "",
- *   createdAt: "2026-12-11T...",
- *   updatedAt: "2026-12-11T...",
- *   invitationLink: "https://.../invitation/abc123456789",
- *   rsvp: null | { attendance, guestCount, message, submittedAt },
- *   rsvpStatus: "pending" | "confirmed" | "declined",
- *   wish: "",
- *   wishSubmittedAt: null,
- *   wishIsApproved: false,
- *   lastSharedAt: null,
- *   lastSharedVia: null,
- *   shareHistory: [{ via, at }]
- * }
+ * Collections (document ID = invitationId):
+ *   guests/{invitationId} : name + guestName, guestId, invitationToken,
+ *                           invitationUrl + invitationLink, phone, category,
+ *                           rsvpStatus, createdAt, updatedAt, lastSharedAt,
+ *                           lastSharedVia, shareHistory
+ *   rsvps/{invitationId}  : guestId, invitationId, guestName, attendance
+ *                           (confirmed|declined) + status (attending|
+ *                           cannot_attend), guestCount + numberOfGuests,
+ *                           message, submittedAt, createdAt, updatedAt
+ *   wishes/{invitationId} : guestId, invitationId, guestName, wish + message
+ *                           (same text), isApproved, createdAt
+ *
+ * Reads come from the real-time snapshot cache in firestoreData.js, so the
+ * admin panel and invitation pages stay in sync across devices. Nothing is
+ * stored in browser localStorage.
  * ========================================================================== */
 
-export const GUESTS_STORAGE_KEY = 'khmer_wedding_guests';
-const LEGACY_RSVPS_KEY = 'khmer_wedding_rsvps';
-const LEGACY_WISHES_KEY = 'khmer_wedding_wishes';
-
-const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
 export const GUEST_CATEGORIES = ['Family', 'Friend', 'VIP', 'Other'];
+const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
 const MAX_NAME_LENGTH = 80;
 const MAX_TEXT_LENGTH = 1000;
 
 const nowISO = () => new Date().toISOString();
 
-const toISO = (value) => {
-  if (!value) return null;
-  if (typeof value === 'number') return new Date(value).toISOString();
-  if (value instanceof Date) return value.toISOString();
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-};
+function requireDb() {
+  if (!isFirebaseConfigured || !db) {
+    throw new Error(
+      firebaseConfigError ||
+        'Firebase Firestore is not configured. Add your VITE_FIREBASE_* values to .env.local (and Vercel env vars) to enable the central database.'
+    );
+  }
+  return db;
+}
+
+// Turn raw Firestore failures into clear, actionable messages (never a
+// silent fallback to localStorage — guest data lives only in Firestore).
+function wrapFirestoreError(err, action) {
+  if (!err || typeof err.message !== 'string') return err;
+  if (String(err.code || '').includes('/already-submitted')) return err;
+  if (err.code === 'permission-denied') {
+    return new Error(
+      `${action} Firestore permission denied. For admin actions, sign in with the admin account; ` +
+        'for guest RSVP/wish submissions, make sure the latest firestore.rules are published ' +
+        '(Firebase Console → Firestore Database → Rules → Publish).'
+    );
+  }
+  if (err.code === 'unavailable') {
+    return new Error(`${action} Firestore is unavailable right now. Check your internet connection and try again.`);
+  }
+  return new Error(`${action} (${err.code || 'error'}: ${err.message})`);
+}
+
+function alreadySubmittedError(kind) {
+  const err = new Error(kind === 'rsvp' ? 'RSVP already submitted.' : 'Wish already submitted.');
+  err.code = kind === 'rsvp' ? 'rsvp/already-submitted' : 'wish/already-submitted';
+  return err;
+}
 
 function validateName(name) {
   const trimmed = String(name || '').trim();
@@ -63,128 +105,8 @@ function validatePhone(phone) {
   return trimmed;
 }
 
-function withLink(guest) {
-  if (!guest) return guest;
-  return { ...guest, invitationLink: buildInvitationLink(guest.invitationId || guest.id) };
-}
-
-// Turn any stored shape (older demo shape) into the record above.
-function normalizeGuest(raw = {}, fallbackId = '') {
-  const invitationId = raw.invitationId || raw.id || fallbackId || '';
-  const rsvp = raw.rsvp && typeof raw.rsvp === 'object'
-    ? {
-        attendance: raw.rsvp.attendance === 'declined' ? 'declined' : 'confirmed',
-        guestCount: Math.max(0, Math.min(10, Number(raw.rsvp.guestCount) || 0)),
-        message: String(raw.rsvp.message || '').slice(0, MAX_TEXT_LENGTH),
-        submittedAt: toISO(raw.rsvp.submittedAt),
-      }
-    : null;
-  const lastSharedAt = toISO(raw.lastSharedAt);
-  const shareHistory = Array.isArray(raw.shareHistory)
-    ? raw.shareHistory
-    : lastSharedAt
-      ? [{ via: raw.lastSharedVia || 'copy', at: lastSharedAt }]
-      : [];
-
-  return {
-    id: invitationId,
-    invitationId,
-    name: String(raw.name || '').trim(),
-    phone: String(raw.phone || '').trim(),
-    category: GUEST_CATEGORIES.includes(raw.category) ? raw.category : 'Other',
-    createdAt: toISO(raw.createdAt) || nowISO(),
-    updatedAt: toISO(raw.updatedAt) || toISO(raw.createdAt) || nowISO(),
-    invitationLink: raw.invitationLink || '',
-    rsvp,
-    rsvpStatus: rsvp ? rsvp.attendance : raw.rsvpStatus || 'pending',
-    wish: typeof raw.wish === 'string' ? raw.wish : '',
-    wishSubmittedAt: toISO(raw.wishSubmittedAt),
-    wishIsApproved: Boolean(raw.wishIsApproved ?? raw.isApproved),
-    lastSharedAt,
-    lastSharedVia: raw.lastSharedVia || null,
-    shareHistory,
-  };
-}
-
-// Older demo builds stored guests as an id-keyed object with RSVPs/wishes in
-// separate keys. Convert that once, in place, to the array shape above.
-function migrateLegacy(rawMap) {
-  const readLegacy = (key) => {
-    try {
-      return JSON.parse(localStorage.getItem(key) || '{}');
-    } catch {
-      return {};
-    }
-  };
-  const legacyRsvps = Object.values(readLegacy(LEGACY_RSVPS_KEY));
-  const legacyWishes = Object.values(readLegacy(LEGACY_WISHES_KEY));
-  const newestFirst = (a, b) => new Date(b.submittedAt || b.createdAt || 0) - new Date(a.submittedAt || a.createdAt || 0);
-
-  return Object.entries(rawMap).map(([key, value]) => {
-    const guest = normalizeGuest(value || {}, key);
-    if (!guest.rsvp) {
-      const rsvp = legacyRsvps
-        .filter((r) => (r.invitationId || r.guestId) === guest.invitationId)
-        .sort(newestFirst)[0];
-      if (rsvp) guest.rsvp = normalizeGuest({ rsvp }).rsvp;
-    }
-    if (!guest.wish) {
-      const wish = legacyWishes
-        .filter((w) => (w.invitationId || w.guestId) === guest.invitationId)
-        .sort(newestFirst)[0];
-      if (wish) {
-        guest.wish = String(wish.wish || '');
-        guest.wishSubmittedAt = toISO(wish.createdAt);
-        guest.wishIsApproved = Boolean(wish.isApproved);
-      }
-    }
-    guest.rsvpStatus = guest.rsvp ? guest.rsvp.attendance : 'pending';
-    return guest;
-  });
-}
-
-function readGuests() {
-  let parsed = null;
-  try {
-    parsed = JSON.parse(localStorage.getItem(GUESTS_STORAGE_KEY) || '[]');
-  } catch {
-    return [];
-  }
-  if (Array.isArray(parsed)) {
-    return parsed.map((g) => normalizeGuest(g)).filter((g) => g.invitationId);
-  }
-  if (parsed && typeof parsed === 'object') {
-    const migrated = migrateLegacy(parsed);
-    try {
-      localStorage.setItem(GUESTS_STORAGE_KEY, JSON.stringify(migrated));
-      localStorage.removeItem(LEGACY_RSVPS_KEY);
-      localStorage.removeItem(LEGACY_WISHES_KEY);
-    } catch {
-      /* storage unavailable — migrated data is still returned for this session */
-    }
-    return migrated;
-  }
-  return [];
-}
-
-function writeGuests(guests) {
-  try {
-    const rows = guests.map((g) => {
-      try {
-        return { ...g, invitationLink: buildInvitationLink(g.invitationId || g.id) };
-      } catch {
-        return g;
-      }
-    });
-    localStorage.setItem(GUESTS_STORAGE_KEY, JSON.stringify(rows));
-  } catch {
-    throw new Error('Could not save data — browser storage is unavailable or full.');
-  }
-}
-
-function findGuestIndex(guests, id) {
-  const key = String(id || '').trim();
-  return guests.findIndex((g) => g.id === key || g.invitationId === key);
+function validateCategory(category) {
+  return GUEST_CATEGORIES.includes(category) ? category : 'Other';
 }
 
 // Accept an invitation/guest object ({ guest, ...data }), an id string, or a
@@ -202,226 +124,476 @@ function resolveGuestTarget(first, second) {
   return { guestId: String(first || ''), data: second || {} };
 }
 
+function findGuest(id) {
+  const key = String(id || '').trim();
+  if (!key) return null;
+  const { guests } = getData();
+  return guests.find((g) => g.id === key || g.invitationId === key) || null;
+}
+
+function findRsvpByInvitation(invitationId) {
+  const key = String(invitationId || '').trim();
+  return getData().rsvps.find((r) => r.invitationId === key) || null;
+}
+
+function findWishByInvitation(invitationId) {
+  const key = String(invitationId || '').trim();
+  return getData().wishes.find((w) => w.invitationId === key) || null;
+}
+
 /* ------------------------------- Guests ---------------------------------- */
 
 export function getGuests() {
-  return readGuests()
-    .map(withLink)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return getData().guests.slice().sort((a, b) => {
+    const timeA = new Date(a.createdAt || 0).getTime();
+    const timeB = new Date(b.createdAt || 0).getTime();
+    return timeB - timeA;
+  });
 }
 
-export function getGuestByInvitationId(invitationId) {
+export async function getGuestByInvitationId(invitationId) {
   const key = String(invitationId || '').trim();
   if (!key || !INVITATION_ID_REGEX.test(key)) return null;
-  const guests = readGuests();
-  const index = findGuestIndex(guests, key);
-  return index === -1 ? null : withLink(guests[index]);
+  requireDb();
+  let snap;
+  try {
+    snap = await getDoc(doc(db, 'guests', key));
+  } catch (err) {
+    throw wrapFirestoreError(err, 'Could not load this invitation.');
+  }
+  if (!snap.exists()) return null;
+  const cached = findGuest(key);
+  if (cached) return cached;
+  const rsvpSnap = await getDoc(doc(db, 'rsvps', key)).catch(() => null);
+  const wishSnap = await getDoc(doc(db, 'wishes', key)).catch(() => null);
+  const guest = mapGuest(key, snap.data());
+  return finalizeGuest(
+    guest,
+    rsvpSnap && rsvpSnap.exists() ? mapRsvp(key, rsvpSnap.data()) : null,
+    wishSnap && wishSnap.exists() ? mapWish(key, wishSnap.data()) : null
+  );
 }
 
-export function addGuest(input, maybePhone) {
+export async function addGuest(input, maybePhone) {
+  requireDb();
   const data = typeof input === 'string' ? { name: input, phone: maybePhone } : input || {};
   const name = validateName(data.name);
   const phone = validatePhone(data.phone);
+  const category = validateCategory(data.category);
 
-  const guests = readGuests();
+  await ensureDataReady();
   let invitationId = '';
   for (let attempt = 0; attempt < 10 && !invitationId; attempt += 1) {
     const candidate = generateInvitationId();
-    if (findGuestIndex(guests, candidate) === -1) invitationId = candidate;
+    if (!findGuest(candidate)) invitationId = candidate;
   }
-  if (!invitationId) throw new Error('Could not generate a unique invitation ID. Please try again.');
+  if (!invitationId) {
+    throw new Error('Could not generate a unique invitation ID. Please try again.');
+  }
 
   const timestamp = nowISO();
-  const guest = normalizeGuest({
-    id: invitationId,
+  const invitationUrl = buildInvitationLink(invitationId);
+  const docData = {
     invitationId,
+    id: invitationId,
+    invitationToken: invitationId,
+    invitationUrl,
+    invitationLink: invitationUrl,
+    guestId: invitationId,
     name,
+    guestName: name,
     phone,
-    category: GUEST_CATEGORIES.includes(data.category) ? data.category : 'Other',
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    invitationLink: buildInvitationLink(invitationId),
-    rsvp: null,
+    category,
     rsvpStatus: 'pending',
-    wish: '',
+    // Server timestamps: firestore.rules requires createdAt/updatedAt to equal
+    // the request time on create, so a client clock cannot backdate a record.
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
     lastSharedAt: null,
     lastSharedVia: null,
     shareHistory: [],
-  });
-  guests.push(guest);
-  writeGuests(guests);
-  return withLink(guest);
-}
-
-export function updateGuest(id, patch = {}) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Guest not found.');
-  if (patch && patch.name !== undefined) guests[index].name = validateName(patch.name);
-  if (patch && patch.phone !== undefined) guests[index].phone = validatePhone(patch.phone);
-  if (patch && patch.category !== undefined && GUEST_CATEGORIES.includes(patch.category)) {
-    guests[index].category = patch.category;
+  };
+  try {
+    await setDoc(doc(db, 'guests', invitationId), docData);
+  } catch (err) {
+    throw wrapFirestoreError(err, 'Could not create the guest.');
   }
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
-  return withLink(guests[index]);
+
+  const guest = mapGuest(invitationId, { ...docData, createdAt: timestamp, updatedAt: timestamp });
+  getData().guests.push(guest);
+  getData().guests.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  return guest;
 }
 
-export function deleteGuest(id) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Guest not found.');
-  guests.splice(index, 1);
-  writeGuests(guests);
+export async function updateGuest(id, patch = {}) {
+  requireDb();
+  const guest = findGuest(id);
+  if (!guest) throw new Error('Guest not found.');
+  const updates = {};
+  if (patch && patch.name !== undefined) {
+    const name = validateName(patch.name);
+    updates.name = name;
+    updates.guestName = name;
+  }
+  if (patch && patch.phone !== undefined) updates.phone = validatePhone(patch.phone);
+  if (patch && patch.category !== undefined) updates.category = validateCategory(patch.category);
+  if (Object.keys(updates).length === 0) return guest;
+  const updatedAt = nowISO();
+  try {
+    await updateDoc(doc(db, 'guests', guest.invitationId), {
+      ...updates,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    throw wrapFirestoreError(err, 'Could not update the guest.');
+  }
+  Object.assign(guest, updates, { updatedAt });
+  return guest;
+}
+
+export async function deleteGuest(id) {
+  requireDb();
+  await ensureDataReady();
+  const guest = findGuest(id);
+  if (!guest) throw new Error('Guest not found.');
+  const invitationId = guest.invitationId;
+  await deleteDoc(doc(db, 'guests', invitationId));
+  await deleteDoc(doc(db, 'rsvps', invitationId)).catch(() => {});
+  await deleteDoc(doc(db, 'wishes', invitationId)).catch(() => {});
+  const { guests, rsvps, wishes } = getData();
+  const guestIndex = guests.findIndex((g) => g.invitationId === invitationId);
+  if (guestIndex !== -1) guests.splice(guestIndex, 1);
+  const rsvpIndex = rsvps.findIndex((r) => r.invitationId === invitationId);
+  if (rsvpIndex !== -1) rsvps.splice(rsvpIndex, 1);
+  const wishIndex = wishes.findIndex((w) => w.invitationId === invitationId);
+  if (wishIndex !== -1) wishes.splice(wishIndex, 1);
   return true;
 }
 
-export function clearAllGuests() {
-  writeGuests([]);
-  try {
-    localStorage.removeItem(LEGACY_RSVPS_KEY);
-    localStorage.removeItem(LEGACY_WISHES_KEY);
-  } catch {
-    /* ignore */
+export async function clearAllGuests() {
+  requireDb();
+  await ensureDataReady();
+  const firestoreDb = requireDb();
+  const guestsSnap = await getDocs(query(collection(firestoreDb, 'guests')));
+  const rsvpsSnap = await getDocs(query(collection(firestoreDb, 'rsvps')));
+  const wishesSnap = await getDocs(query(collection(firestoreDb, 'wishes')));
+  const ids = new Set();
+  [...guestsSnap.docs, ...rsvpsSnap.docs, ...wishesSnap.docs].forEach((d) => ids.add(d.id));
+  for (const id of ids) {
+    await deleteDoc(doc(firestoreDb, 'guests', id)).catch(() => {});
+    await deleteDoc(doc(firestoreDb, 'rsvps', id)).catch(() => {});
+    await deleteDoc(doc(firestoreDb, 'wishes', id)).catch(() => {});
   }
+  resetCache();
   return true;
 }
 
 /* --------------------------- RSVP and wishes ------------------------------ */
 
-export function saveRSVP(first, second) {
-  const { guestId, data } = resolveGuestTarget(first, second);
-  const attendance = data.attendance === 'declined' ? 'declined' : data.attendance === 'confirmed' ? 'confirmed' : null;
-  if (!attendance) throw new Error('Please choose whether you can attend.');
-
-  const guests = readGuests();
-  const index = findGuestIndex(guests, guestId);
-  if (index === -1) throw new Error('Guest not found.');
-
-  guests[index].rsvp = {
-    attendance,
-    guestCount: attendance === 'confirmed' ? Math.max(1, Math.min(10, Number(data.guestCount) || 1)) : 0,
-    message: String(data.message || '').trim().slice(0, MAX_TEXT_LENGTH),
-    submittedAt: nowISO(),
-  };
-  guests[index].rsvpStatus = attendance;
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
-  return withLink(guests[index]);
+// Returns the guest record from the real-time cache, falling back to a direct
+// Firestore read (a guest's device is not signed in as admin, so its cache may
+// be empty). Returns null when the invitation does not exist.
+async function getGuestRecord(invitationId) {
+  const cached = findGuest(invitationId);
+  if (cached) return cached;
+  requireDb();
+  const snap = await getDoc(doc(db, 'guests', invitationId));
+  if (!snap.exists()) return null;
+  return mapGuest(invitationId, snap.data());
 }
 
-export function saveWish(first, second) {
+async function rsvpExists(invitationId) {
+  if (findRsvpByInvitation(invitationId)) return true;
+  const snap = await getDoc(doc(db, 'rsvps', invitationId));
+  return snap.exists();
+}
+
+async function wishExists(invitationId) {
+  if (findWishByInvitation(invitationId)) return true;
+  const snap = await getDoc(doc(db, 'wishes', invitationId));
+  return snap.exists();
+}
+
+export async function saveRSVP(first, second) {
+  const { guestId, data } = resolveGuestTarget(first, second);
+  const attendance =
+    data.attendance === 'declined' || data.attendance === 'cannot_attend'
+      ? 'declined'
+      : data.attendance === 'confirmed' || data.attendance === 'attending'
+        ? 'confirmed'
+        : null;
+  if (!attendance) throw new Error('Please choose whether you can attend.');
+  const invitationId = String(guestId || '').trim();
+  if (!invitationId) throw new Error('Guest not found.');
+  requireDb();
+  const guestRecord = await getGuestRecord(invitationId);
+  if (!guestRecord) {
+    throw new Error('Guest not found.');
+  }
+  const guestName = String(
+    data.guestName || guestRecord.guestName || guestRecord.name || ''
+  ).trim().slice(0, MAX_NAME_LENGTH);
+  // Duplicate guard: check Firestore directly (the admin list cache is
+  // empty on a guest's device). Rules also reject a second create.
+  let already;
+  try {
+    already = await rsvpExists(invitationId);
+  } catch (err) {
+    throw wrapFirestoreError(err, 'Could not check your previous response.');
+  }
+  if (already) throw alreadySubmittedError('rsvp');
+
+  const guestCount =
+    attendance === 'confirmed'
+      ? Math.max(1, Math.min(10, Number(data.guestCount ?? data.numberOfGuests) || 1))
+      : 0;
+  const rsvpData = {
+    guestId: invitationId,
+    invitationId,
+    guestName,
+    attendance,
+    // Schema alias: attending == confirmed, cannot_attend == declined.
+    status: attendance === 'confirmed' ? 'attending' : 'cannot_attend',
+    guestCount,
+    numberOfGuests: guestCount,
+    message: String(data.message || '').trim().slice(0, MAX_TEXT_LENGTH),
+    submittedAt: serverTimestamp(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  // One atomic write: the RSVP document and the guest's rsvpStatus can
+  // never diverge (a failed second write would block any retry).
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'rsvps', invitationId), rsvpData);
+    batch.update(doc(db, 'guests', invitationId), {
+      rsvpStatus: attendance,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (err) {
+    if (err && err.code === 'permission-denied') {
+      // Lost a race with a duplicate submission, or rules are not published.
+      let existsNow = false;
+      try {
+        existsNow = await rsvpExists(invitationId);
+      } catch {
+        /* fall through to the generic wrapped error */
+      }
+      if (existsNow) throw alreadySubmittedError('rsvp');
+    }
+    throw wrapFirestoreError(err, 'Could not send your RSVP response.');
+  }
+
+  const now = nowISO();
+  const rsvp = mapRsvp(invitationId, {
+    ...rsvpData,
+    submittedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
+  getData().rsvps.unshift(rsvp);
+  const guest = findGuest(invitationId);
+  if (guest) {
+    guest.rsvpStatus = attendance;
+    guest.rsvp = {
+      attendance: rsvp.attendance,
+      guestCount: rsvp.guestCount,
+      message: rsvp.message,
+      submittedAt: rsvp.submittedAt,
+    };
+    guest.updatedAt = nowISO();
+  }
+  return guest || (await getGuestByInvitationId(invitationId));
+}
+
+export async function saveWish(first, second) {
   const { guestId, data } = resolveGuestTarget(first, second);
   const text = String(
     typeof data === 'string' ? data : data.wish || data.text || ''
   ).trim().slice(0, MAX_TEXT_LENGTH);
   if (!text) throw new Error('Please write a wish before sending.');
+  const invitationId = String(guestId || '').trim();
+  if (!invitationId) throw new Error('Guest not found.');
+  requireDb();
+  const guestRecord = await getGuestRecord(invitationId);
+  if (!guestRecord) {
+    throw new Error('Guest not found.');
+  }
+  let alreadyWish;
+  try {
+    alreadyWish = await wishExists(invitationId);
+  } catch (err) {
+    throw wrapFirestoreError(err, 'Could not check your previous wish.');
+  }
+  if (alreadyWish) throw alreadySubmittedError('wish');
 
-  const guests = readGuests();
-  const index = findGuestIndex(guests, guestId);
-  if (index === -1) throw new Error('Guest not found.');
+  const wishData = {
+    guestId: invitationId,
+    invitationId,
+    guestName: String(guestRecord.guestName || guestRecord.name || '').trim().slice(0, MAX_NAME_LENGTH),
+    wish: text,
+    // Schema alias: `message` carries the same text as `wish`.
+    message: text,
+    isApproved: false,
+    createdAt: serverTimestamp(),
+  };
+  try {
+    await setDoc(doc(db, 'wishes', invitationId), wishData);
+  } catch (err) {
+    if (err && err.code === 'permission-denied') {
+      let existsNow = false;
+      try {
+        existsNow = await wishExists(invitationId);
+      } catch {
+        /* fall through to the generic wrapped error */
+      }
+      if (existsNow) throw alreadySubmittedError('wish');
+    }
+    throw wrapFirestoreError(err, 'Could not send your wish.');
+  }
 
-  guests[index].wish = text;
-  guests[index].wishSubmittedAt = nowISO();
-  guests[index].wishIsApproved = false;
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
-  return withLink(guests[index]);
+  const wish = mapWish(invitationId, { ...wishData, createdAt: nowISO() });
+  getData().wishes.unshift(wish);
+  const guest = findGuest(invitationId);
+  if (guest) {
+    guest.wish = wish.wish;
+    guest.wishSubmittedAt = wish.createdAt;
+    guest.wishIsApproved = false;
+  }
+  return guest || (await getGuestByInvitationId(invitationId));
 }
 
 // Latest RSVP/wish per guest, shaped like the lists the admin pages render.
 export function getRsvps() {
-  return getGuests()
-    .filter((g) => g.rsvp)
-    .map((g) => ({
-      id: g.invitationId,
-      guestId: g.id,
-      invitationId: g.invitationId,
-      attendance: g.rsvp.attendance,
-      guestCount: g.rsvp.guestCount,
-      message: g.rsvp.message,
-      submittedAt: g.rsvp.submittedAt,
-    }))
-    .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+  return getData().rsvps.slice().sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
 }
 
-export function deleteRsvp(id) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('RSVP not found.');
-  guests[index].rsvp = null;
-  guests[index].rsvpStatus = 'pending';
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
+export async function deleteRsvp(id) {
+  requireDb();
+  const key = String(id || '').trim();
+  const rsvp = getData().rsvps.find((r) => r.id === key || r.invitationId === key);
+  const invitationId = rsvp ? rsvp.invitationId : key;
+  if (!invitationId) throw new Error('RSVP not found.');
+  await deleteDoc(doc(db, 'rsvps', invitationId));
+  const rows = getData().rsvps;
+  const rowsIndex = rows.findIndex((r) => r.invitationId === invitationId);
+  if (rowsIndex !== -1) rows.splice(rowsIndex, 1);
+  const guest = findGuest(invitationId);
+  if (guest) {
+    guest.rsvp = null;
+    guest.rsvpStatus = 'pending';
+    await updateDoc(doc(db, 'guests', invitationId), {
+      rsvpStatus: 'pending',
+      updatedAt: serverTimestamp(),
+    }).catch(() => {});
+  }
   return true;
 }
 
-export function setRsvpStatus(id, status) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Guest not found.');
+export async function setRsvpStatus(id, status) {
+  requireDb();
+  const guest = findGuest(id);
+  if (!guest) throw new Error('Guest not found.');
+  const invitationId = guest.invitationId;
   if (status === 'pending') {
-    guests[index].rsvp = null;
-    guests[index].rsvpStatus = 'pending';
+    await deleteDoc(doc(db, 'rsvps', invitationId)).catch(() => {});
+    const rows = getData().rsvps;
+    const rowsIndex = rows.findIndex((r) => r.invitationId === invitationId);
+    if (rowsIndex !== -1) rows.splice(rowsIndex, 1);
+    await updateDoc(doc(db, 'guests', invitationId), {
+      rsvpStatus: 'pending',
+      updatedAt: serverTimestamp(),
+    });
+    guest.rsvp = null;
+    guest.rsvpStatus = 'pending';
   } else if (status === 'confirmed' || status === 'declined') {
-    guests[index].rsvpStatus = status;
-    if (guests[index].rsvp) guests[index].rsvp.attendance = status;
+    const guestCount = status === 'confirmed' ? Math.max(1, guest.rsvp?.guestCount || 1) : 0;
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'guests', invitationId), {
+      rsvpStatus: status,
+      updatedAt: serverTimestamp(),
+    });
+    const rsvp = findRsvpByInvitation(invitationId);
+    if (rsvp) {
+      batch.update(doc(db, 'rsvps', invitationId), {
+        attendance: status,
+        status: status === 'confirmed' ? 'attending' : 'cannot_attend',
+        guestCount,
+        numberOfGuests: guestCount,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    guest.rsvpStatus = status;
+    if (rsvp) {
+      rsvp.attendance = status;
+      rsvp.status = status === 'confirmed' ? 'attending' : 'cannot_attend';
+      rsvp.guestCount = guestCount;
+      rsvp.numberOfGuests = guestCount;
+      rsvp.response = status === 'confirmed' ? 'attending' : 'cannot_attend';
+      if (guest.rsvp) {
+        guest.rsvp.attendance = status;
+        guest.rsvp.guestCount = guestCount;
+      }
+    }
   }
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
-  return withLink(guests[index]);
+  guest.updatedAt = nowISO();
+  return guest;
 }
 
 export function getWishes() {
-  return getGuests()
-    .filter((g) => g.wish && g.wish.trim())
-    .map((g) => ({
-      id: g.invitationId,
-      guestId: g.id,
-      invitationId: g.invitationId,
-      wish: g.wish,
-      isApproved: Boolean(g.wishIsApproved),
-      createdAt: g.wishSubmittedAt || g.createdAt,
-    }))
-    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+  return getData().wishes.slice().sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 }
 
-export function setWishApproved(id, isApproved) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Wish not found.');
-  guests[index].wishIsApproved = Boolean(isApproved);
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
-  return withLink(guests[index]);
+export async function setWishApproved(id, isApproved) {
+  requireDb();
+  const key = String(id || '').trim();
+  const wish = getData().wishes.find((w) => w.id === key || w.invitationId === key);
+  if (!wish) throw new Error('Wish not found.');
+  await updateDoc(doc(db, 'wishes', wish.invitationId), { isApproved: Boolean(isApproved) });
+  wish.isApproved = Boolean(isApproved);
+  return wish;
 }
 
-export function deleteWish(id) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Wish not found.');
-  guests[index].wish = '';
-  guests[index].wishSubmittedAt = null;
-  guests[index].wishIsApproved = false;
-  guests[index].updatedAt = nowISO();
-  writeGuests(guests);
+export async function deleteWish(id) {
+  requireDb();
+  const key = String(id || '').trim();
+  const wish = getData().wishes.find((w) => w.id === key || w.invitationId === key);
+  if (!wish) throw new Error('Wish not found.');
+  await deleteDoc(doc(db, 'wishes', wish.invitationId));
+  const rows = getData().wishes;
+  const rowsIndex = rows.findIndex((w) => w.invitationId === wish.invitationId);
+  if (rowsIndex !== -1) rows.splice(rowsIndex, 1);
+  const guest = findGuest(wish.invitationId);
+  if (guest) {
+    guest.wish = '';
+    guest.wishSubmittedAt = null;
+    guest.wishIsApproved = false;
+  }
   return true;
 }
 
 /* ------------------------------ Sharing ----------------------------------- */
 
-export function recordShare(id, via) {
-  const guests = readGuests();
-  const index = findGuestIndex(guests, id);
-  if (index === -1) throw new Error('Guest not found.');
+export async function recordShare(id, via) {
+  requireDb();
+  const guest = findGuest(id);
+  if (!guest) throw new Error('Guest not found.');
   const channel = String(via || 'copy').trim() || 'copy';
   const at = nowISO();
-  guests[index].lastSharedAt = at;
-  guests[index].lastSharedVia = channel;
-  guests[index].shareHistory = [...(guests[index].shareHistory || []), { via: channel, at }];
-  guests[index].updatedAt = at;
-  writeGuests(guests);
-  return withLink(guests[index]);
+  const shareHistory = [...(guest.shareHistory || []), { via: channel, at }];
+  await updateDoc(doc(db, 'guests', guest.invitationId), {
+    lastSharedAt: at,
+    lastSharedVia: channel,
+    shareHistory,
+    updatedAt: serverTimestamp(),
+  });
+  guest.lastSharedAt = at;
+  guest.lastSharedVia = channel;
+  guest.shareHistory = shareHistory;
+  guest.updatedAt = at;
+  return guest;
 }
 
 export function getInvitationLink(guestOrId) {
@@ -434,7 +606,7 @@ export function getInvitationLink(guestOrId) {
 /* --------------------- Service objects used by the UI --------------------- */
 
 export const GuestService = {
-  async list() { return getGuests(); },
+  async list() { await ensureDataReady(); return getGuests(); },
   async getByInvitationId(invitationId) { return getGuestByInvitationId(invitationId); },
   async create(values) { return addGuest(values); },
   async update(id, values) { return updateGuest(id, values); },
@@ -444,15 +616,21 @@ export const GuestService = {
 };
 
 export const RsvpService = {
-  async list() { return getRsvps(); },
-  async submit({ guest, attendance, guestCount, message }) {
-    return saveRSVP(guest?.id || guest?.invitationId, { attendance, guestCount, message });
+  async list() { await ensureDataReady(); return getRsvps(); },
+  async submit({ guest, attendance, guestCount, numberOfGuests, message }) {
+    return saveRSVP(guest?.id || guest?.invitationId, {
+      attendance,
+      guestCount,
+      numberOfGuests,
+      message,
+      guestName: guest?.guestName || guest?.name,
+    });
   },
   async remove(id) { return deleteRsvp(id); },
 };
 
 export const WishService = {
-  async list() { return getWishes(); },
+  async list() { await ensureDataReady(); return getWishes(); },
   async submit({ guest, wish }) {
     return saveWish(guest?.id || guest?.invitationId, wish);
   },

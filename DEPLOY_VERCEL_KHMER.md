@@ -9,7 +9,7 @@
 ## ជំហានទី ១ — បង្កើត Firebase Project (ឥតគិតប្រាក់)
 
 1. ចូលទៅ https://console.firebase.google.com
-2. ចុច **Create a project** → ដាក់ឈ្មោះ (ឧ. `prewadding-khmer`) → បន្ត រហូតរួចរាល់។
+2. ចុច **Create a project** → ដាក់ឈ្មោះ (ឧ. `prewaddingkh`) → បន្ត រហូតរួចរាល់។
 
 ## ជំហានទី ២ — បើក Firestore និង Storage
 
@@ -23,18 +23,19 @@
    ផ្ទាំង **Sign-in method** → បើក **Email/Password** → **Enable** → Save។
 2. ផ្ទាំង **Users** → **Add user** → ដាក់អ៊ីមែលរបស់អ្នក និងពាក្យសម្ងាត់រឹងមាំ
    (នេះជាអ៊ីមែល និងពាក្យសម្ងាត់សម្រាប់ចូល Admin នៅ `/admin/login`)។
-3. ចងចាំអ៊ីមែលនេះ — ត្រូវប្រើនៅជំហានទី ៥។
+3. ចងចាំអ៊ីមែលនេះ និង **User UID** របស់គណនីនោះ (ជួរឈរ UID ក្នុងផ្ទាំង Users) — ត្រូវប្រើនៅជំហានទី ៤ និង ៥។
 
 ## ជំហានទី ៤ — ដាក់ Rules (ការពារទិន្នន័យ)
 
 នៅក្នុងប្រូជែក្តនេះមានឯកសារ ២៖ `firestore.rules` និង `storage.rules`។
-បើកឯកសារទាំងពីរនេះ ហើយ **ជំនួស `admin@example.com`** ដោយអ៊ីមែលពិតរបស់អ្នក
-(អ៊ីមែលដែលបង្កើតនៅជំហានទី ៣) នៅគ្រប់កន្លែងទាំងអស់។ បន្ទាប់មក៖
+Rules ទាំងពីរនេះផ្ទៀងផ្ទាត់សិទ្ធិ Admin តាម **UID** (`thaehEVFolXeXkyfRytXmLYpcli2`) ដែលត្រូវដូចគ្នានឹង
+`VITE_ADMIN_UID` ក្នុង `.env.local` និង Vercel ព្រមទាំង `ADMIN_UID` ក្នុង `src/lib/firebase.js`។ បន្ទាប់មក៖
 
 1. នៅ Firebase Console → **Firestore Database** → ផ្ទាំង **Rules** →
    លុបអត្ថបទចាស់ ចម្លងអត្ថបទពី `firestore.rules` ដែលបានកែរួច → **Publish**។
 2. នៅ Firebase Console → **Storage** → ផ្ទាំង **Rules** →
    លុបអត្ថបទចាស់ ចម្លងអត្ថបទពី `storage.rules` ដែលបានកែរួច → **Publish**។
+   (បើមិនទាន់ឃើញ Storage ទេ សូមចុច **Get started** មុន — អាចត្រូវដំឡើងទៅ Blaze plan។)
 
 ## ជំហានទី ៥ — យក Firebase Keys ដាក់ក្នុង Vercel
 
@@ -54,7 +55,8 @@
    | `VITE_FIREBASE_STORAGE_BUCKET` | តម្លៃ `storageBucket` |
    | `VITE_FIREBASE_MESSAGING_SENDER_ID` | តម្លៃ `messagingSenderId` |
    | `VITE_FIREBASE_APP_ID` | តម្លៃ `appId` |
-   | `VITE_ADMIN_EMAIL` | អ៊ីមែល Admin របស់អ្នក (ជំហានទី ៣) |
+   | `VITE_ADMIN_UID` | User UID របស់ Admin (Authentication → Users) — ត្រូវដូច `isAdmin()` ក្នុង rules |
+   | `VITE_ADMIN_EMAIL` | អ៊ីមែល Admin របស់អ្នក (ជំហានទី ៣) — សម្រាប់តែកំណត់ចំណាំ |
 
    > សូមប្រយ័ត្ន៖ Keys ទាំងនេះគ្រាន់តែជា «អត្តសញ្ញាណ» របស់ Firebase project
    > ប៉ុណ្ណោះ មិនមែនជាពាក្យសម្ងាត់ទេ។ សុវត្ថិភាពពិតមកពី Firebase Authentication
@@ -81,13 +83,12 @@
 - **រូបភាពដែលមានស្រាប់** នៅក្នុង `public/images/` និង `public/img/`
   មិនត្រូវបានលុប ឬផ្លាស់ប្តូរឡើយ។ ផ្លូវដែលខុស `/public/img/...`
   ត្រូវបានកែទៅ `/img/...` និង `/images/...` (វិធីដែល Vercel/Vite បង្ហាញរូប)។
-- **បើមិនទាន់ភ្ជាប់ Firebase** គេហទំព័រនៅតែប្រើបាន៖ Admin នៅជា local demo
-  login ហើយការកែនៅរក្សាទុកក្នុង browser តែមួយនោះទេ។ នេះមិនមានសុវត្ថិភាព
-  សម្រាប់គេហទំព័រពិតទេ — សូមភ្ជាប់ Firebase តាមជំហានខាងលើ។
-- **បញ្ជីភ្ញៀវ (Guests / RSVP / Wishes)** នៅតែរក្សាទុកក្នុង browser
-  របស់ Admin ដដែល ដូចដើម។ តំណអញ្ជើញផ្ទាល់ខ្លួន `/invite/…` បើកបាន
-  តែនៅក្នុង browser ដែលបានបង្កើតវា។ ផ្នែក Wedding Content /
-  Login / រូបថត គឺអចិន្ត្រៃយ៍ជាមួយ Firebase។
+- **បើមិនទាន់ភ្ជាប់ Firebase** នៅ build ផលិតកម្ម (Vercel) ទំព័រ Admin Login នឹងបង្ហាញថា
+  «Admin sign-in is disabled» (demo login ត្រូវបានបិទនៅ production ដើម្បីសុវត្ថិភាព)។
+  សូមភ្ជាប់ Firebase តាមជំហានខាងលើ។
+- **បញ្ជីភ្ញៀវ (Guests / RSVP / Wishes)** ត្រូវបានរក្សាទុកក្នុង Firestore ឥឡូវនេះ៖
+  តំណអញ្ជើញផ្ទាល់ខ្លួន `/invitation/…` បើកបាននៅលើឧបករណ៍ណាមួយ ហើយចម្លើយ RSVP
+  និងពាក្យជូនពររបស់ភ្ញៀវបង្ហាញក្នុង Admin គ្រប់ឧបករណ៍ទាំងអស់។
 - រចនា សោ ពណ៌ មាស/ក្រែម/ផ្កាឈូក ចលនា ភ្លេង និងការរចនាសម្រាប់ទូរស័ព្ទ
   នៅរក្សាដដែលទាំងអស់ — គ្រាន់តែបន្ថែមទំព័រ Admin ថ្មីមួយ។
 - ដើម្បីត្រលប់ទៅអត្ថបទ/រូបដើមវិញ៖ ចូល Admin → **Wedding Content** →

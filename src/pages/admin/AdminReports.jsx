@@ -1,11 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Users, CalendarCheck, MessageSquare, Download, Printer, FileText, Info } from 'lucide-react';
 
 import PageHeader from '../../components/admin/PageHeader';
 import Toast, { useToast } from '../../components/admin/Toast';
+import { useAuth } from '../../context/AuthContext';
+import { ensureDataReady, useWeddingData } from '../../services/firestoreData';
+import {
+  exportGuestsJSON,
+  exportGuestsCSV,
+  exportRsvpsJSON,
+  exportRsvpsCSV,
+  exportWishesJSON,
+  exportWishesCSV,
+  exportGiftsJSON,
+  exportGiftsCSV,
+  isExportAllowed,
+} from '../../services/exports';
 import {
   REPORT_FILTERS,
-  getReportCounts,
   exportFilteredGuestsPDF,
   printGuestList,
   exportRSVPReportPDF,
@@ -22,7 +34,70 @@ const labelClass = 'mb-1 text-[11px] uppercase tracking-[0.18em] text-[#8C6B43]'
 
 export default function AdminReports() {
   const { toast, show } = useToast();
-  const [counts] = useState(() => getReportCounts());
+  const { isAuthenticated } = useAuth();
+  const { guests, rsvps, wishes, gifts } = useWeddingData();
+  const canExport = isAuthenticated && isExportAllowed();
+  const guestNames = useMemo(
+    () => new Map(guests.map((g) => [g.invitationId || g.id, g.guestName || g.name || ''])),
+    [guests]
+  );
+
+  const runExport = (exportFn, label) => {
+    try {
+      const count = exportFn();
+      show(`${label} exported — ${count} record${count === 1 ? '' : 's'}.`);
+    } catch (err) {
+      show(err.message || 'Could not export the data.', 'error');
+    }
+  };
+
+  const dataExports = [
+    {
+      key: 'guests',
+      title: 'Guest list',
+      count: guests.length,
+      json: () => exportGuestsJSON(guests),
+      csv: () => exportGuestsCSV(guests),
+    },
+    {
+      key: 'rsvps',
+      title: 'RSVPs',
+      count: rsvps.length,
+      json: () => exportRsvpsJSON(rsvps, guestNames),
+      csv: () => exportRsvpsCSV(rsvps, guestNames),
+    },
+    {
+      key: 'wishes',
+      title: 'Wishes',
+      count: wishes.length,
+      json: () => exportWishesJSON(wishes, guestNames),
+      csv: () => exportWishesCSV(wishes, guestNames),
+    },
+    {
+      key: 'gifts',
+      title: 'Wedding gifts',
+      count: gifts.length,
+      json: () => exportGiftsJSON(gifts),
+      csv: () => exportGiftsCSV(gifts),
+    },
+  ];
+
+  // Surface a Firestore load failure instead of silently reporting zeroes.
+  useEffect(() => {
+    ensureDataReady().catch((err) => show(err.message || 'Could not load the guest data.', 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const counts = useMemo(() => {
+    const statusOf = (g) => g.rsvp?.attendance || g.rsvpStatus || 'pending';
+    return {
+      total: guests.length,
+      attending: guests.filter((g) => statusOf(g) === 'confirmed').length,
+      notAttending: guests.filter((g) => statusOf(g) === 'declined').length,
+      pending: guests.filter((g) => statusOf(g) === 'pending').length,
+      rsvpSubmitted: rsvps.length,
+      wishes: wishes.length,
+    };
+  }, [guests, rsvps, wishes]);
   const [guestFilter, setGuestFilter] = useState('all');
 
   const filterCounts = {
@@ -52,7 +127,7 @@ export default function AdminReports() {
     <>
       <PageHeader
         title="Reports & Export"
-        subtitle="Printable PDF reports for your guest list, RSVPs and wishes — generated locally from this browser's data."
+        subtitle="Printable PDF reports for your guest list, RSVPs and wishes — generated from the Firestore data."
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -247,10 +322,72 @@ export default function AdminReports() {
           <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[#34291F]/75">
             <li>Each report opens in a print view — pick <strong>Save as PDF</strong> as the printer to download it, or send it to a real printer.</li>
             <li>Khmer text (names and wishes) is rendered with the Noto Khmer web font, so it prints correctly with no broken characters.</li>
-            <li>Reports are generated instantly from the guests saved in this browser — no server or internet database is involved.</li>
+            <li>Reports are generated instantly from the guests saved in Firestore — the same data you see on every device.</li>
             <li>If your browser blocks the report window, the report is downloaded as an HTML file instead — open it and print from there.</li>
           </ul>
         </section>
+
+        {/* JSON / CSV data export (admin only) */}
+        {canExport && (
+          <section className={`${cardClass} lg:col-span-2`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center border border-[#D5B77A] bg-[#F8F4EC] text-[#8C6B43]">
+                  <Download className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="font-serif text-lg leading-tight">Data Export (JSON / CSV)</h2>
+                  <p className="text-xs text-[#34291F]/60">
+                    Admin only · downloads the live Firestore records to your device
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-[#34291F]/75">
+              Download a backup of every collection as JSON, or open it in Excel / Google Sheets
+              with the CSV version (UTF-8 with BOM so Khmer text stays readable).
+            </p>
+
+            <div className="mt-5 overflow-x-auto border border-[#D5B77A]/60">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-[#F1E9DA] text-[11px] uppercase tracking-[0.15em] text-[#8C6B43]">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Collection</th>
+                    <th className="px-4 py-3 font-semibold">Records</th>
+                    <th className="px-4 py-3 text-right font-semibold">Download</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dataExports.map((row) => (
+                    <tr key={row.key} className="border-t border-[#D5B77A]/30">
+                      <td className="px-4 py-3 font-medium">{row.title}</td>
+                      <td className="px-4 py-3 text-[#34291F]/80">{row.count}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            className={secondaryBtn}
+                            onClick={() => runExport(row.json, `${row.title} JSON`)}
+                          >
+                            <Download className="h-4 w-4" /> JSON
+                          </button>
+                          <button
+                            type="button"
+                            className={secondaryBtn}
+                            onClick={() => runExport(row.csv, `${row.title} CSV`)}
+                          >
+                            <Download className="h-4 w-4" /> CSV
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
 
       <Toast toast={toast} />

@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion';
 import AnimatedInvitation from '../components/ui/AnimatedInvitation';
 import MusicPlayer from '../components/ui/MusicPlayer';
 import Navbar from '../components/layout/Navbar';
+import MobileBottomNav from '../components/layout/MobileBottomNav';
 import Footer from '../components/layout/Footer';
 
 import HeroSection from '../components/sections/HeroSection';
@@ -49,6 +50,7 @@ export default function WeddingSite() {
 
         <MusicPlayer lang={lang} />
         <Footer lang={lang} />
+        <MobileBottomNav lang={lang} />
       </div>
     </MotionConfig>
   );

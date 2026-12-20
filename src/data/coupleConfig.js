@@ -16,10 +16,12 @@ export const COUPLE_CONFIG = {
     titleEn: 'Bride',
     titleKh: 'កូនក្រមុំ',
   },
-  weddingDateISO: '2027-02-12T07:00:00+07:00',
+  // Wedding date & time in ISO 8601 (Cambodia, UTC+7). The countdown timer
+  // and every date shown on the site are derived from this single value.
+  weddingDateISO: '2027-02-11T07:00:00+07:00',
   weddingDateDisplay: {
-    en: 'Friday, February 12, 2027',
-    kh: 'ថ្ងៃសុក្រ ទី១២ ខែកុម្ភៈ ឆ្នាំ២០២៧',
+    en: 'Thursday, February 11, 2027',
+    kh: 'ថ្ងៃព្រហស្បតិ៍ ទី១១ ខែកុម្ភៈ ឆ្នាំ២០២៧',
   },
   heroSubtitle: {
     en: 'Two hearts united beneath the timeless spires of Angkor',

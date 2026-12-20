@@ -4,18 +4,10 @@ import { Users, UserCheck, UserX, Clock, MessageSquare, Heart } from 'lucide-rea
 
 import PageHeader, { LoadState } from '../../components/admin/PageHeader';
 import StatusBadge from '../../components/admin/StatusBadge';
-import useAsyncData from '../../hooks/useAsyncData';
-import { GuestService, RsvpService, WishService } from '../../services/guestStorage';
+import useGuests from '../../hooks/useGuests';
+import useRsvps from '../../hooks/useRsvps';
+import useWishes from '../../hooks/useWishes';
 import { formatDateTime } from '../../lib/utils';
-
-const loadDashboard = async () => {
-  const [guests, rsvps, wishes] = await Promise.all([
-    GuestService.list(),
-    RsvpService.list(),
-    WishService.list(),
-  ]);
-  return { guests, rsvps, wishes };
-};
 
 // Latest RSVP per guest decides the headcount (rsvps arrive newest first).
 function latestPerGuest(rsvps) {
@@ -40,10 +32,20 @@ function StatCard({ icon: Icon, label, value, hint }) {
 }
 
 export default function Dashboard() {
-  const { data, loading, error, reload } = useAsyncData(loadDashboard);
+  const guestsHook = useGuests();
+  const rsvpsHook = useRsvps();
+  const wishesHook = useWishes();
+  const loading = guestsHook.loading || rsvpsHook.loading || wishesHook.loading;
+  const error = guestsHook.error || rsvpsHook.error || wishesHook.error;
+  // refreshData restarts every listener, so one reload call updates all three.
+  const reload = guestsHook.reload;
+  const data = {
+    guests: guestsHook.data,
+    rsvps: rsvpsHook.data,
+    wishes: wishesHook.data,
+  };
 
   const stats = (() => {
-    if (!data) return null;
     const { guests, rsvps, wishes } = data;
     const latest = latestPerGuest(rsvps);
     return {
@@ -59,7 +61,7 @@ export default function Dashboard() {
     };
   })();
 
-  const nameById = (id) => data?.guests.find((g) => g.id === id)?.name || 'Unknown guest';
+  const nameById = (id) => data.guests.find((g) => g.id === id)?.name || 'Unknown guest';
 
   return (
     <>

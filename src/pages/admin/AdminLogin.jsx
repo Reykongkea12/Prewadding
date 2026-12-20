@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { KhmerLotusMotif, KbachCornerOrnament } from '../../components/ornaments/KhmerOrnaments';
 
 export default function AdminLogin() {
-  const { isAuthenticated, login, firebaseMode } = useAuth();
+  const { isAuthenticated, login, firebaseMode, authMode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
@@ -51,56 +51,66 @@ export default function AdminLogin() {
           <p className="mt-1 text-xs uppercase tracking-[0.2em] text-[#8C6B43]">Wedding Dashboard</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
-          <div>
-            <label htmlFor="username" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
-              {firebaseMode ? 'Admin Email' : 'Username'}
-            </label>
-            <input
-              id="username"
-              type={firebaseMode ? 'email' : 'text'}
-              placeholder={firebaseMode ? 'admin@example.com' : ''}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className={inputClass}
-              autoComplete="username"
-              autoFocus
-            />
-          </div>
-          <div>
-            <label htmlFor="password" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className={inputClass}
-              autoComplete="current-password"
-            />
-          </div>
+        {authMode === 'disabled' ? (
+          <p role="alert" className="mt-8 border border-red-300 bg-red-50 px-3 py-3 text-xs leading-relaxed text-red-800">
+            Admin sign-in is disabled on this deployment because the Firebase environment variables
+            (VITE_FIREBASE_* and VITE_ADMIN_UID) are missing. Add them in Vercel → Project →
+            Settings → Environment Variables and redeploy.
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
+            <div>
+              <label htmlFor="username" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
+                {firebaseMode ? 'Admin Email' : 'Username'}
+              </label>
+              <input
+                id="username"
+                type={firebaseMode ? 'email' : 'text'}
+                placeholder={firebaseMode ? 'admin@example.com' : ''}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className={inputClass}
+                autoComplete="username"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label htmlFor="password" className="mb-2 block text-xs font-semibold uppercase tracking-[0.15em] text-[#8C6B43]">
+                Password
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={inputClass}
+                autoComplete="current-password"
+              />
+            </div>
 
-          {error && (
-            <p role="alert" className="border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
-              {error}
-            </p>
-          )}
+            {error && (
+              <p role="alert" className="border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+                {error}
+              </p>
+            )}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="flex w-full items-center justify-center gap-2 border border-[#D5B77A] bg-[#34291F] py-3.5 text-xs uppercase tracking-[0.2em] text-[#F8F4EC] transition-colors hover:bg-[#8C6B43] disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4 text-[#D5B77A]" />}
-            Sign in
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 border border-[#D5B77A] bg-[#34291F] py-3.5 text-xs uppercase tracking-[0.2em] text-[#F8F4EC] transition-colors hover:bg-[#8C6B43] disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4 text-[#D5B77A]" />}
+              Sign in
+            </button>
+          </form>
+        )}
 
         <p className="mt-5 text-center text-xs leading-relaxed text-[#34291F]/60">
-          {firebaseMode
-            ? 'Sign in with the admin email created in Firebase Authentication.'
-            : 'Local demo mode (this browser only). Add Firebase keys in Vercel Environment Variables for secure, permanent admin login.'}
+          {authMode === 'firebase'
+            ? 'Sign in with the admin email created in Firebase Authentication. Only the configured admin account (UID) is allowed into the dashboard.'
+            : authMode === 'demo'
+              ? 'Local demo mode (this browser only). Add Firebase keys in Vercel Environment Variables for secure, permanent admin login.'
+              : 'Firebase Authentication is not configured for this build.'}
         </p>
 
         <p className="mt-6 text-center text-xs">

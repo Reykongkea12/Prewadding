@@ -1,20 +1,59 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, MailOpen } from 'lucide-react';
 
 import { COUPLE_CONFIG } from '../../data/coupleConfig';
 import { UI_TEXT } from '../../data/uiText';
 
+// Minimum scroll distance (px) before a direction change toggles the bar.
+// Ignores trackpad / iOS rubber-band jitter so the navbar never flickers.
+const SCROLL_THRESHOLD = 8;
+
 const Navbar = ({ lang, setLang, onOpenInvitation, luxury = false }) => {
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const lastScrollY = useRef(0);
   const t = UI_TEXT[lang];
 
+  // Slide the navbar out of view when scrolling down and back in when
+  // scrolling up. One passive listener throttled with requestAnimationFrame
+  // keeps this smooth; the bar is always visible at the very top of the page
+  // and while the mobile menu is open.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    lastScrollY.current = window.scrollY;
+    let frame = 0;
+
+    const update = () => {
+      frame = 0;
+      const currentY = Math.max(window.scrollY, 0);
+      const delta = currentY - lastScrollY.current;
+      setScrolled(currentY > 40);
+
+      // Always show at the very top (scrollY = 0) or while the mobile menu is open.
+      if (currentY <= 0 || mobileMenuOpen) {
+        lastScrollY.current = currentY;
+        setHidden(false);
+        return;
+      }
+
+      if (Math.abs(delta) < SCROLL_THRESHOLD) return;
+      lastScrollY.current = currentY;
+      setHidden(delta > 0); // scrolling down hides, scrolling up shows
+    };
+
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    update(); // sync with a restored scroll position (e.g. after a reload)
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [mobileMenuOpen]);
 
   const navItems = [
     { href: '#home', label: t.nav.home },
@@ -27,7 +66,9 @@ const Navbar = ({ lang, setLang, onOpenInvitation, luxury = false }) => {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-40 transition-all duration-500 ${
+      className={`site-navbar fixed top-0 left-0 right-0 z-40 w-full ${
+        hidden ? '-translate-y-full' : 'translate-y-0'
+      } ${
         luxury
           ? scrolled
             ? 'bg-[#261D16]/95 backdrop-blur-md border-b border-[#D5B77A]/40 py-3 shadow-[0_4px_24px_rgba(38,29,22,0.35)] text-[#F8F4EC]'

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 
 import PageHeader, { LoadState } from '../../components/admin/PageHeader';
@@ -7,7 +8,7 @@ import GuestForm from '../../components/admin/GuestForm';
 import GuestQrModal from '../../components/admin/GuestQrModal';
 import ConfirmDialog from '../../components/admin/ConfirmDialog';
 import Toast, { useToast } from '../../components/admin/Toast';
-import useAsyncData from '../../hooks/useAsyncData';
+import useGuests from '../../hooks/useGuests';
 import { GuestService } from '../../services/guestStorage';
 import {
   buildInvitationLink,
@@ -19,10 +20,8 @@ import {
   copyText,
 } from '../../lib/utils';
 
-const loadGuests = () => GuestService.list();
-
 export default function GuestManagement() {
-  const { data: guests, loading, error, reload, setData } = useAsyncData(loadGuests);
+  const { data: guests, loading, error, reload } = useGuests();
   const { toast, show } = useToast();
 
   const [search, setSearch] = useState('');
@@ -31,6 +30,27 @@ export default function GuestManagement() {
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [qrGuest, setQrGuest] = useState(null);
+
+  // The mobile bottom nav's "Add User" button links here with ?add=1:
+  // open the Add guest form as soon as that flag appears.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const addRequested = searchParams.get('add') === '1';
+
+  useEffect(() => {
+    if (!addRequested) return;
+    setEditing(null);
+    setFormOpen(true);
+  }, [addRequested]);
+
+  const closeForm = () => {
+    setFormOpen(false);
+    // Drop ?add=1 so the bottom nav goes back to highlighting "Data User".
+    if (addRequested) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('add');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -55,8 +75,8 @@ export default function GuestManagement() {
       await GuestService.create(values);
       show('Guest added — invitation link is ready');
     }
-    setFormOpen(false);
-    await reload();
+    closeForm();
+    // The onSnapshot listener updates the list in real time.
   };
 
   const handleDelete = async () => {
@@ -64,7 +84,6 @@ export default function GuestManagement() {
     setDeleteBusy(true);
     try {
       await GuestService.remove(deleting.id);
-      setData((list) => list.filter((g) => g.id !== deleting.id));
       show('Guest deleted');
     } catch (err) {
       console.error(err);
@@ -76,15 +95,10 @@ export default function GuestManagement() {
   };
 
   const rememberShare = (guest, channel) => {
-    GuestService.markShared(guest.id, channel)
-      .then(() =>
-        setData((list) =>
-          list.map((g) =>
-            g.id === guest.id ? { ...g, lastSharedAt: new Date(), lastSharedVia: channel } : g
-          )
-        )
-      )
-      .catch((err) => console.error('Could not record share:', err));
+    // The onSnapshot listener reflects the new share history automatically.
+    GuestService.markShared(guest.id, channel).catch((err) =>
+      console.error('Could not record share:', err)
+    );
   };
 
   const handleCopy = async (guest) => {
@@ -201,7 +215,7 @@ export default function GuestManagement() {
       <GuestForm
         open={formOpen}
         initial={editing}
-        onClose={() => setFormOpen(false)}
+        onClose={closeForm}
         onSubmit={handleSave}
       />
 

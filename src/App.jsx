@@ -16,6 +16,7 @@ const WeddingContent = lazy(() => import('./pages/admin/WeddingContent'));
 const GuestManagement = lazy(() => import('./pages/admin/GuestManagement'));
 const InvitationHistory = lazy(() => import('./pages/admin/InvitationHistory'));
 const RsvpManagement = lazy(() => import('./pages/admin/RsvpManagement'));
+const GiftManagement = lazy(() => import('./pages/admin/GiftManagement'));
 const GuestWishes = lazy(() => import('./pages/admin/GuestWishes'));
 const AdminReports = lazy(() => import('./pages/admin/AdminReports'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="guests" element={<GuestManagement />} />
             <Route path="history" element={<InvitationHistory />} />
             <Route path="rsvps" element={<RsvpManagement />} />
+            <Route path="gifts" element={<GiftManagement />} />
             <Route path="wishes" element={<GuestWishes />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="settings" element={<AdminSettings />} />

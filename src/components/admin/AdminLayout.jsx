@@ -7,6 +7,7 @@ import {
   History as HistoryIcon,
   CalendarCheck,
   MessageSquare,
+  HandCoins,
   FileText,
   Settings,
   LogOut,
@@ -17,6 +18,7 @@ import {
 
 import { useAuth } from '../../context/AuthContext';
 import { isFirebaseConfigured } from '../../lib/firebase';
+import AdminMobileNav from './AdminMobileNav';
 
 const NAV_ITEMS = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -24,6 +26,7 @@ const NAV_ITEMS = [
   { to: '/admin/guests', label: 'Guest Management', icon: Users },
   { to: '/admin/history', label: 'Invitation History', icon: HistoryIcon },
   { to: '/admin/rsvps', label: 'RSVP Management', icon: CalendarCheck },
+  { to: '/admin/gifts', label: 'Wedding Gifts', icon: HandCoins },
   { to: '/admin/wishes', label: 'Guest Wishes', icon: MessageSquare },
   { to: '/admin/reports', label: 'Reports & Export', icon: FileText },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
@@ -122,20 +125,19 @@ export default function AdminLayout() {
         </div>
       )}
 
-      <main className="lg:pl-64">
+      <main className="admin-bottom-nav-offset lg:pl-64">
         <div className="flex items-start gap-3 border-b border-[#D5B77A] bg-[#F1E4C3] px-5 py-3 text-xs text-[#5A4524] sm:text-sm">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           {isFirebaseConfigured ? (
             <p>
-              <strong>Firebase connected:</strong> wedding photos and content are saved permanently
-              and shown to every guest. Guest invitations, RSVPs and wishes are still kept in this
-              browser (localStorage).
+              <strong>Firebase connected:</strong> wedding photos, content, guest invitations,
+              RSVPs and wishes are saved in Firestore and shared on every device.
             </p>
           ) : (
             <p>
-              <strong>Demo mode:</strong> guests, invitation links, RSVPs, wishes and Wedding
-              Content edits are saved in this browser only (localStorage). Add Firebase keys in
-              Vercel Environment Variables for permanent saving — see DEPLOY_VERCEL_KHMER.md.
+              <strong>Demo mode:</strong> add real Firebase keys (.env.local / Vercel Environment
+              Variables) so guest invitations, RSVPs, wishes and Wedding Content are saved in
+              Firestore for all devices â€” see DEPLOY_VERCEL_KHMER.md.
             </p>
           )}
         </div>
@@ -143,6 +145,9 @@ export default function AdminLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Mobile-only bottom navigation — the desktop sidebar above stays unchanged */}
+      <AdminMobileNav />
     </div>
   );
 }

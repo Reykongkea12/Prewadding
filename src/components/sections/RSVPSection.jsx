@@ -1,17 +1,21 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Info, Users, Loader2 } from 'lucide-react';
 
 import { UI_TEXT } from '../../data/uiText';
 import { RsvpService } from '../../services/guestStorage';
 import { KhmerLotusMotif } from '../ornaments/KhmerOrnaments';
 import DeclineGiftCard from './DeclineGiftCard';
+import WeddingGiftForm from './WeddingGiftForm';
 
 /**
  * RSVP form.
  *  - Public site (/): demo behaviour, nothing is saved.
  *  - Personal invitation (/invitation/:id): pass `guest` and the answer is saved
- *    in localStorage under this guest's invitation ID.
+ *    in Firestore under this guest's invitation ID.
+ *  - "Cannot attend" reveals the Wedding Gift panel (WeddingGiftForm) inline,
+ *    directly below the attendance selection — same page, same section, no route.
+ *    "Will attend" keeps the existing attending flow untouched.
  */
 const RSVPSection = ({ lang, guest, onSubmitted }) => {
   const t = UI_TEXT[lang];
@@ -21,6 +25,30 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
   const [submittedEntry, setSubmittedEntry] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  // Wedding Gift panel: revealed ONLY after the guest picks "cannot attend".
+  const [showGift, setShowGift] = useState(false);
+  const attendanceRef = useRef(null);
+
+  const selectAttendance = (value) => {
+    setFormData((prev) => ({ ...prev, attendance: value }));
+    setShowGift(value === 'decline');
+  };
+
+  // Back button of the gift panel: collapse it and return to the attendance
+  // selection. Attendance stays as chosen, so tapping "cannot attend" again
+  // re-opens the panel; tapping "attend" hides it.
+  const handleGiftBack = () => {
+    setShowGift(false);
+    const el = attendanceRef.current;
+    if (!el) return;
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    }
+  };
 
   const validate = () => {
     const nextErrors = {};
@@ -59,7 +87,9 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
         onSubmitted?.(accepted ? 'confirmed' : 'declined');
       } catch (err) {
         console.error('RSVP failed:', err);
-        setSubmitError(t.rsvp.submitFailed);
+        setSubmitError(
+          err?.code === 'rsvp/already-submitted' ? t.rsvp.alreadySubmitted : t.rsvp.submitFailed
+        );
         setSubmitting(false);
         return;
       }
@@ -167,6 +197,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 onClick={() => {
                   setSubmittedEntry(null);
                   setFormData(emptyForm);
+                  setShowGift(false);
                 }}
                 className={`mt-8 border border-[#34291F] px-6 py-3 text-xs tracking-[0.18em] uppercase text-[#34291F] hover:bg-[#34291F] hover:text-[#F8F4EC] transition-colors ${
                   lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
@@ -176,7 +207,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
               </button>
             </motion.div>
           ) : (
-            <form onSubmit={handleSubmit} noValidate className="space-y-6">
+            <div className="space-y-6">
               <div>
                 <label
                   htmlFor="rsvp-name"
@@ -206,7 +237,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 )}
               </div>
 
-              <div>
+              <div ref={attendanceRef}>
                 <span
                   className={`block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2 ${
                     lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
@@ -222,7 +253,9 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                     <button
                       key={option.value}
                       type="button"
-                      onClick={() => setFormData({ ...formData, attendance: option.value })}
+                      onClick={() => selectAttendance(option.value)}
+                      aria-expanded={option.value === 'decline' ? showGift : undefined}
+                      aria-controls={option.value === 'decline' ? 'rsvp-gift-panel' : undefined}
                       className={`py-3 px-4 border text-xs sm:text-sm tracking-wider uppercase transition-colors ${
                         formData.attendance === option.value
                           ? 'bg-[#34291F] text-[#F8F4EC] border-[#34291F]'
@@ -235,83 +268,109 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 </div>
               </div>
 
-              {formData.attendance === 'accept' && (
+              {/* Wedding Gift panel — expands directly below the attendance
+                  selection when the guest chooses "cannot attend". */}
+              <AnimatePresence initial={false}>
+                {showGift && (
+                  <motion.div
+                    id="rsvp-gift-panel"
+                    key="rsvp-gift-panel"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <WeddingGiftForm
+                      lang={lang}
+                      initialName={formData.fullName}
+                      onBack={handleGiftBack}
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Existing RSVP fields (guests / message / confirm button).
+                  Kept in their own <form> so the gift form is never nested. */}
+              <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                {formData.attendance === 'accept' && (
+                  <div>
+                    <label
+                      htmlFor="rsvp-guests"
+                      className={`block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2 ${
+                        lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
+                      }`}
+                    >
+                      {t.rsvp.guests}
+                    </label>
+                    <div className="relative">
+                      <Users className="w-4 h-4 text-[#8C6B43] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <select
+                        id="rsvp-guests"
+                        value={formData.guests}
+                        onChange={(e) => setFormData({ ...formData, guests: Number(e.target.value) })}
+                        className="w-full bg-[#FFFFFF] border border-[#D5B77A]/70 pl-10 pr-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43]"
+                      >
+                        {[1, 2, 3, 4, 5, 6].map((num) => (
+                          <option key={num} value={num}>
+                            {num}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {errors.guests && (
+                      <p className={`mt-1.5 text-xs text-red-700 ${lang === 'kh' ? 'font-khmer' : ''}`}>
+                        {errors.guests}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label
-                    htmlFor="rsvp-guests"
+                    htmlFor="rsvp-message"
                     className={`block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2 ${
                       lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
                     }`}
                   >
-                    {t.rsvp.guests}
+                    {t.rsvp.message}
                   </label>
-                  <div className="relative">
-                    <Users className="w-4 h-4 text-[#8C6B43] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <select
-                      id="rsvp-guests"
-                      value={formData.guests}
-                      onChange={(e) => setFormData({ ...formData, guests: Number(e.target.value) })}
-                      className="w-full bg-[#FFFFFF] border border-[#D5B77A]/70 pl-10 pr-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43]"
-                    >
-                      {[1, 2, 3, 4, 5, 6].map((num) => (
-                        <option key={num} value={num}>
-                          {num}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {errors.guests && (
-                    <p className={`mt-1.5 text-xs text-red-700 ${lang === 'kh' ? 'font-khmer' : ''}`}>
-                      {errors.guests}
-                    </p>
-                  )}
+                  <textarea
+                    id="rsvp-message"
+                    rows={4}
+                    maxLength={1000}
+                    value={formData.message}
+                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                    placeholder={t.rsvp.messagePlaceholder}
+                    className={`w-full bg-[#FFFFFF] border border-[#D5B77A]/70 px-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43] ${
+                      lang === 'kh' ? 'font-khmer' : ''
+                    }`}
+                  />
                 </div>
-              )}
 
-              <div>
-                <label
-                  htmlFor="rsvp-message"
-                  className={`block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2 ${
-                    lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
+                {submitError && (
+                  <p
+                    role="alert"
+                    className={`border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 ${
+                      lang === 'kh' ? 'font-khmer' : ''
+                    }`}
+                  >
+                    {submitError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className={`w-full inline-flex items-center justify-center gap-2 bg-[#34291F] text-[#F8F4EC] border border-[#D5B77A] py-4 text-xs sm:text-sm tracking-[0.22em] uppercase hover:bg-[#8C6B43] transition-colors font-medium disabled:opacity-60 ${
+                    lang === 'kh' ? 'font-khmer tracking-normal' : ''
                   }`}
                 >
-                  {t.rsvp.message}
-                </label>
-                <textarea
-                  id="rsvp-message"
-                  rows={4}
-                  maxLength={1000}
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  placeholder={t.rsvp.messagePlaceholder}
-                  className={`w-full bg-[#FFFFFF] border border-[#D5B77A]/70 px-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43] ${
-                    lang === 'kh' ? 'font-khmer' : ''
-                  }`}
-                />
-              </div>
-
-              {submitError && (
-                <p
-                  role="alert"
-                  className={`border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 ${
-                    lang === 'kh' ? 'font-khmer' : ''
-                  }`}
-                >
-                  {submitError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className={`w-full inline-flex items-center justify-center gap-2 bg-[#34291F] text-[#F8F4EC] border border-[#D5B77A] py-4 text-xs sm:text-sm tracking-[0.22em] uppercase hover:bg-[#8C6B43] transition-colors font-medium disabled:opacity-60 ${
-                  lang === 'kh' ? 'font-khmer tracking-normal' : ''
-                }`}
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                {submitting ? t.rsvp.sending : t.rsvp.submit}
-              </button>
-            </form>
+                  {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {submitting ? t.rsvp.sending : t.rsvp.submit}
+                </button>
+              </form>
+            </div>
           )}
         </div>
       </div>

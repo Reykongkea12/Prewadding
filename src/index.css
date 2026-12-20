@@ -6,6 +6,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Anchor links land below the fixed top navigation, never underneath it. */
+  scroll-padding-top: 5rem;
   background-color: #f8f4ec;
   color: #34291f;
   font-family: "Inter", sans-serif;
@@ -19,4 +21,62 @@ body {
 .font-khmer {
   font-family: "Noto Serif Khmer", serif;
   line-height: 1.85;
+}
+
+/* Top navigation (public wedding site): pinned to the viewport — above every
+   page section and the falling-flowers layer (z-30), below the invitation
+   envelope / gallery lightbox (z-50). It slides out of view while scrolling
+   down and back in while scrolling up (see Navbar.jsx). */
+.site-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  will-change: transform;
+  /* Slide: 0.3s ease-in-out. Colour, border, padding and shadow keep the
+     original 0.5s Tailwind timing. */
+  transition: transform 0.3s ease-in-out, background-color 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.5s cubic-bezier(0.4, 0, 0.2, 1), padding 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.5s cubic-bezier(0.4, 0, 0.2, 1), color 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The fixed navigation is slightly taller from the sm breakpoint up. */
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: 5.5rem;
+  }
+}
+
+/* Fixed bottom navigation: keeps its content clear of the iOS home indicator. */
+.bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Bottom padding so the fixed bottom navigation never covers the end of the page. */
+.bottom-nav-offset {
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Floats the music player above the fixed bottom navigation. */
+.bottom-nav-above {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Admin mobile bottom navigation: keeps its content clear of the iOS home indicator. */
+.admin-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Mobile only (below the lg breakpoint, where the desktop sidebar appears):
+   - offset: content never ends underneath the admin bottom navigation.
+   - above: toasts and sticky action bars float just above it. */
+@media (max-width: 1023px) {
+  .admin-bottom-nav-offset {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .admin-bottom-nav-above {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
 }

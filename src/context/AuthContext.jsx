@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  onAuthStateChanged,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 
-import { auth, isFirebaseConfigured, ADMIN_EMAIL } from '../lib/firebase';
+import { auth, firebaseConfigError, isFirebaseConfigured, ADMIN_UID } from '../lib/firebase';
 
 const SESSION_KEY = 'khmer_wedding_admin_session';
 
@@ -30,19 +36,54 @@ const readDemoSession = () => {
   }
 };
 
+function firebaseAuthErrorMessage(err) {
+  const code = err && err.code ? String(err.code) : '';
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled in Firebase Authentication.';
+    case 'auth/too-many-requests':
+      return 'Too many failed sign-in attempts. Please wait a few minutes and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your internet connection and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
+    default:
+      return 'Sign in failed. Please check the Firebase Auth setup and try again.';
+  }
+}
+
 // Production mode (Firebase configured): real email + password authentication
 // via Firebase Auth. Passwords are verified by Google's servers and never
-// exist in frontend code. Only the VITE_ADMIN_EMAIL account may enter Admin.
+// exist in frontend code. Authorization is by UID only: a signed-in user is
+// the admin ONLY when user.uid === ADMIN_UID (VITE_ADMIN_UID). Any other
+// Firebase account is signed out immediately — there is no self-registration.
+//
+// The local demo login is a development helper only and is disabled in
+// production builds, so a deployment that is missing the Firebase env vars
+// can never be entered with the built-in demo password.
 export function AuthProvider({ children }) {
   const firebaseMode = isFirebaseConfigured && Boolean(auth);
-  const [isAuthenticated, setIsAuthenticated] = useState(() => (firebaseMode ? false : readDemoSession()));
+  const demoMode = !firebaseMode && !import.meta.env.PROD;
+  const [isAuthenticated, setIsAuthenticated] = useState(() =>
+    demoMode ? readDemoSession() : false
+  );
   const [loading, setLoading] = useState(firebaseMode);
 
   useEffect(() => {
     if (!firebaseMode) return undefined;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      const allowed =
-        Boolean(user) && (!ADMIN_EMAIL || (user.email || '').toLowerCase() === ADMIN_EMAIL);
+      const allowed = Boolean(user) && Boolean(ADMIN_UID) && user.uid === ADMIN_UID;
+      if (user && !allowed) {
+        // A signed-in Firebase account that is not the admin UID must never
+        // keep a session (e.g. a different account on a shared device).
+        signOut(auth).catch(() => {});
+      }
       setIsAuthenticated(allowed);
       setLoading(false);
     });
@@ -54,24 +95,40 @@ export function AuthProvider({ children }) {
       if (firebaseMode) {
         const email = String(username || '').trim().toLowerCase();
         if (!email.includes('@')) {
-          throw new Error('Please enter the admin email address.');
+          throw new Error('Please enter your email address.');
         }
-        if (ADMIN_EMAIL && email !== ADMIN_EMAIL) {
-          throw new Error('This email is not the wedding admin account.');
+        if (!ADMIN_UID) {
+          throw new Error(
+            'Admin access is not configured. Set VITE_ADMIN_UID in the environment variables and redeploy.'
+          );
         }
         try {
+          // Keep the admin signed in across refreshes/restarts (the web SDK
+          // default — set explicitly so it cannot drift).
+          await setPersistence(auth, browserLocalPersistence);
           await signInWithEmailAndPassword(auth, email, password);
         } catch (err) {
-          if (err && err.code === 'auth/invalid-credential') {
-            throw new Error('Incorrect email or password.');
-          }
-          throw new Error('Sign in failed. Please check the Firebase Auth setup and try again.');
+          throw new Error(firebaseAuthErrorMessage(err));
+        }
+        // Any other Firebase account is rejected: only the admin UID
+        // (VITE_ADMIN_UID) may enter the dashboard.
+        const user = auth.currentUser;
+        if (!user || user.uid !== ADMIN_UID) {
+          await signOut(auth).catch(() => {});
+          throw new Error('This account is not authorized as the wedding admin.');
         }
         setIsAuthenticated(true);
         return;
       }
 
-      // Local demo login.
+      if (!demoMode) {
+        throw new Error(
+          firebaseConfigError ||
+            'Firebase Authentication is not configured, so admin sign-in is disabled on this deployment.'
+        );
+      }
+
+      // Local demo login (development only).
       const hash = await sha256Hex(String(password || ''));
       if (String(username || '').trim() !== DEMO_USER || hash !== DEMO_PASS_HASH) {
         throw new Error('Incorrect username or password.');
@@ -83,7 +140,7 @@ export function AuthProvider({ children }) {
       }
       setIsAuthenticated(true);
     },
-    [firebaseMode]
+    [firebaseMode, demoMode]
   );
 
   const logout = useCallback(async () => {
@@ -104,7 +161,14 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ isAuthenticated, loading, login, logout, firebaseMode, authMode: firebaseMode ? 'firebase' : 'demo' }}
+      value={{
+        isAuthenticated,
+        loading,
+        login,
+        logout,
+        firebaseMode,
+        authMode: firebaseMode ? 'firebase' : demoMode ? 'demo' : 'disabled',
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -1,6 +1,7 @@
 import React from 'react';
 
 import Navbar from '../components/layout/Navbar';
+import MobileBottomNav from '../components/layout/MobileBottomNav';
 import Footer from '../components/layout/Footer';
 import MusicPlayer from '../components/ui/MusicPlayer';
 import HeroSection from '../components/sections/HeroSection';
@@ -15,7 +16,7 @@ import WishSection from '../components/sections/WishSection';
 /**
  * The full wedding page for a known guest.
  * Same sections as the public site, but RSVPs and wishes are saved in
- * localStorage under this guest's invitationId.
+ * Firestore under this guest's invitationId.
  */
 export default function InvitationPage({ guest, lang, setLang, onOpenInvitation, onRsvpSubmitted }) {
   return (
@@ -35,6 +36,7 @@ export default function InvitationPage({ guest, lang, setLang, onOpenInvitation,
 
       <MusicPlayer lang={lang} />
       <Footer lang={lang} />
+      <MobileBottomNav lang={lang} />
     </>
   );
 }
