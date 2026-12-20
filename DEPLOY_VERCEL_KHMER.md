@@ -29,7 +29,7 @@
 
 នៅក្នុងប្រូជែក្តនេះមានឯកសារ ២៖ `firestore.rules` និង `storage.rules`។
 Rules ទាំងពីរនេះផ្ទៀងផ្ទាត់សិទ្ធិ Admin តាម **UID** (`thaehEVFolXeXkyfRytXmLYpcli2`) ដែលត្រូវដូចគ្នានឹង
-`VITE_ADMIN_UID` ក្នុង `.env.local` និង Vercel ព្រមទាំង `ADMIN_UID` ក្នុង `src/lib/firebase.js`។ បន្ទាប់មក៖
+`VITE_ADMIN_UID` ក្នុង `.env.local` និង Vercel (ដែល `src/lib/firebase.js` អានជា `ADMIN_UID` — គ្មានតម្លៃ fallback ក្នុងកូដ)។ បន្ទាប់មក៖
 
 1. នៅ Firebase Console → **Firestore Database** → ផ្ទាំង **Rules** →
    លុបអត្ថបទចាស់ ចម្លងអត្ថបទពី `firestore.rules` ដែលបានកែរួច → **Publish**។
@@ -62,7 +62,7 @@ Rules ទាំងពីរនេះផ្ទៀងផ្ទាត់សិទ�
    > ប៉ុណ្ណោះ មិនមែនជាពាក្យសម្ងាត់ទេ។ សុវត្ថិភាពពិតមកពី Firebase Authentication
    > និង Rules (ជំហានទី ៤)។ **កុំដាក់ពាក្យសម្ងាត់ Admin ចូលក្នុងកូដឡើយ។**
 
-4. ទៅ **Deployments** → ចុច **⋯** នៅលើ deployment ចុងក្រោយ → **Redeploy**
+4. ទៅ **Deployments** → ចុច **⋯** នៅលើ deployment ចុងក្រោយ → **Redeploy** — ត្រូវតែបាន deployment ថ្មី (Vite ដាក់តម្លៃ env ចូល bundle ពេល build; ការស្នើ Promote deployment ចាស់នឹងមិនមានតម្លៃថ្មីទេ)
    (ឬ push កូដថ្មីទៅ GitHub) ដើម្បីឲ្យ Vercel យក Env Vars ថ្មី។
 
 ## ជំហានទី ៦ — សាកល្បង

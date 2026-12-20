@@ -7,7 +7,13 @@ import {
   signOut,
 } from 'firebase/auth';
 
-import { auth, firebaseConfigError, isFirebaseConfigured, ADMIN_UID } from '../lib/firebase';
+import {
+  ADMIN_UID,
+  adminConfigError,
+  auth,
+  firebaseConfigError,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 
 const SESSION_KEY = 'khmer_wedding_admin_session';
 
@@ -53,6 +59,16 @@ function firebaseAuthErrorMessage(err) {
       return 'Network error. Check your internet connection and try again.';
     case 'auth/operation-not-allowed':
       return 'Email/Password sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
+    case 'auth/missing-password':
+      return 'Please enter your password.';
+    case 'auth/invalid-api-key':
+      return 'Firebase rejected the API key in this build. Check VITE_FIREBASE_API_KEY in Vercel Environment Variables and redeploy.';
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication is not set up for this project. Open Firebase Console → Authentication → Get started, enable Email/Password, then try again.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Firebase Authentication. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
+    case 'auth/internal-error':
+      return 'Firebase Authentication returned an internal error. Please try again in a moment.';
     default:
       return 'Sign in failed. Please check the Firebase Auth setup and try again.';
   }
@@ -68,39 +84,60 @@ function firebaseAuthErrorMessage(err) {
 // production builds, so a deployment that is missing the Firebase env vars
 // can never be entered with the built-in demo password.
 export function AuthProvider({ children }) {
+  // Firebase mode needs the web config; admin sign-in additionally needs the
+  // admin UID (VITE_ADMIN_UID) — without it nobody could be authorised.
   const firebaseMode = isFirebaseConfigured && Boolean(auth);
+  const adminSignInReady = firebaseMode && Boolean(ADMIN_UID);
   const demoMode = !firebaseMode && !import.meta.env.PROD;
+  const authMode = adminSignInReady ? 'firebase' : demoMode ? 'demo' : 'disabled';
+  const configError = authMode === 'disabled' ? adminConfigError : '';
   const [isAuthenticated, setIsAuthenticated] = useState(() =>
     demoMode ? readDemoSession() : false
   );
-  const [loading, setLoading] = useState(firebaseMode);
+  const [loading, setLoading] = useState(adminSignInReady);
 
   useEffect(() => {
     if (!firebaseMode) return undefined;
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      const allowed = Boolean(user) && Boolean(ADMIN_UID) && user.uid === ADMIN_UID;
-      if (user && !allowed) {
-        // A signed-in Firebase account that is not the admin UID must never
-        // keep a session (e.g. a different account on a shared device).
-        signOut(auth).catch(() => {});
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        const allowed = Boolean(user) && Boolean(ADMIN_UID) && user.uid === ADMIN_UID;
+        if (user && !allowed) {
+          // A signed-in Firebase account that is not the admin UID must never
+          // keep a session (e.g. a different account on a shared device).
+          signOut(auth).catch(() => {});
+        }
+        setIsAuthenticated(allowed);
+        setLoading(false);
+      },
+      (err) => {
+        // The stored session could not be resolved (bad API key, blocked
+        // network, …). Never leave the dashboard stuck on "Loading…".
+        console.error('[firebase] Could not resolve the admin auth state:', err && err.code ? err.code : err);
+        setIsAuthenticated(false);
+        setLoading(false);
       }
-      setIsAuthenticated(allowed);
-      setLoading(false);
-    });
+    );
     return unsubscribe;
   }, [firebaseMode]);
 
   const login = useCallback(
     async (username, password) => {
       if (firebaseMode) {
-        const email = String(username || '').trim().toLowerCase();
-        if (!email.includes('@')) {
-          throw new Error('Please enter your email address.');
-        }
         if (!ADMIN_UID) {
           throw new Error(
-            'Admin access is not configured. Set VITE_ADMIN_UID in the environment variables and redeploy.'
+            adminConfigError || 'Admin access is not configured for this build.'
           );
+        }
+        const email = String(username || '').trim().toLowerCase();
+        if (!email) {
+          throw new Error('Please enter your admin email address.');
+        }
+        if (!email.includes('@')) {
+          throw new Error('Please enter a valid email address.');
+        }
+        if (!password) {
+          throw new Error('Please enter your password.');
         }
         try {
           // Keep the admin signed in across refreshes/restarts (the web SDK
@@ -111,10 +148,12 @@ export function AuthProvider({ children }) {
           throw new Error(firebaseAuthErrorMessage(err));
         }
         // Any other Firebase account is rejected: only the admin UID
-        // (VITE_ADMIN_UID) may enter the dashboard.
+        // (VITE_ADMIN_UID) may enter the dashboard. The Firestore/Storage
+        // rules enforce the same UID server-side.
         const user = auth.currentUser;
         if (!user || user.uid !== ADMIN_UID) {
           await signOut(auth).catch(() => {});
+          setIsAuthenticated(false);
           throw new Error('This account is not authorized as the wedding admin.');
         }
         setIsAuthenticated(true);
@@ -123,7 +162,8 @@ export function AuthProvider({ children }) {
 
       if (!demoMode) {
         throw new Error(
-          firebaseConfigError ||
+          adminConfigError ||
+            firebaseConfigError ||
             'Firebase Authentication is not configured, so admin sign-in is disabled on this deployment.'
         );
       }
@@ -167,7 +207,8 @@ export function AuthProvider({ children }) {
         login,
         logout,
         firebaseMode,
-        authMode: firebaseMode ? 'firebase' : demoMode ? 'demo' : 'disabled',
+        authMode,
+        configError,
       }}
     >
       {children}

@@ -32,7 +32,7 @@
 | កន្លែង | ឈ្មោះអថេរ / តម្លៃ |
 |---|---|
 | `.env.local` និង Vercel Environment Variables | `VITE_ADMIN_UID=<UID>` |
-| `src/lib/firebase.js` | `ADMIN_UID` (fallback ត្រូវដូចគ្នា) |
+| `src/lib/firebase.js` | `ADMIN_UID` អានពី `VITE_ADMIN_UID` (គ្មាន fallback ក្នុងកូដ) |
 | `firestore.rules` និង `storage.rules` | តម្លៃក្នុង `isAdmin()` |
 
 > `VITE_ADMIN_EMAIL` គ្រាន់តែជាកំណត់ចំណាំ (informational) ប៉ុណ្ណោះ។

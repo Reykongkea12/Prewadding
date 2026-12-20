@@ -32,7 +32,7 @@ loads — it is never stored in browser localStorage. Fill the real web-app keys
 6. Restart `npm run dev`. In Admin > Settings, set the public site address used in invitation links.
 
 ### Why these rules
-- Admin access is by Firebase Auth **UID** only — the UID in `VITE_ADMIN_UID`, `src/lib/firebase.js`
+- Admin access is by Firebase Auth **UID** only — the UID in `VITE_ADMIN_UID` (read as `ADMIN_UID` in `src/lib/firebase.js`, no hardcoded fallback)
   and the `isAdmin()` check in both rule files must be identical. Any other Firebase account is signed
   out immediately after sign-in.
 - The guest document ID is the 12-character invitationId. A guest can `get` one document by ID,

@@ -3,10 +3,11 @@ import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom';
 import { Lock, Loader2 } from 'lucide-react';
 
 import { useAuth } from '../../context/AuthContext';
+import { missingAdminEnvVars } from '../../lib/firebase';
 import { KhmerLotusMotif, KbachCornerOrnament } from '../../components/ornaments/KhmerOrnaments';
 
 export default function AdminLogin() {
-  const { isAuthenticated, login, firebaseMode, authMode } = useAuth();
+  const { isAuthenticated, loading, login, firebaseMode, authMode } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState('');
@@ -19,11 +20,33 @@ export default function AdminLogin() {
       ? location.state.from
       : '/admin';
 
+  // Wait for Firebase to restore any saved admin session before deciding
+  // whether to show the form or redirect to the dashboard.
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#2A2018] px-4">
+        <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[#D5B77A]" role="status">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          <span>Checking session…</span>
+        </div>
+      </div>
+    );
+  }
+
   if (isAuthenticated) return <Navigate to={redirectTo} replace />;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     setError('');
+    if (!String(username || '').trim()) {
+      setError(firebaseMode ? 'Please enter your admin email address.' : 'Please enter your username.');
+      return;
+    }
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
     setBusy(true);
     try {
       await login(username, password);
@@ -52,11 +75,26 @@ export default function AdminLogin() {
         </div>
 
         {authMode === 'disabled' ? (
-          <p role="alert" className="mt-8 border border-red-300 bg-red-50 px-3 py-3 text-xs leading-relaxed text-red-800">
-            Admin sign-in is disabled on this deployment because the Firebase environment variables
-            (VITE_FIREBASE_* and VITE_ADMIN_UID) are missing. Add them in Vercel → Project →
-            Settings → Environment Variables and redeploy.
-          </p>
+          <div role="alert" className="mt-8 space-y-2 border border-red-300 bg-red-50 px-3 py-3 text-xs leading-relaxed text-red-800">
+            <p className="font-semibold">
+              Admin sign-in is disabled because Firebase is not configured in this build.
+            </p>
+            {missingAdminEnvVars.length > 0 && (
+              <p>
+                Missing environment variable(s):{' '}
+                <code className="break-all font-mono text-[11px]">
+                  {missingAdminEnvVars.join(', ')}
+                </code>
+              </p>
+            )}
+            <p>
+              Copy the values from Firebase Console → Project settings → Your apps → Web app
+              (firebaseConfig), add them in Vercel → Project → Settings → Environment Variables for
+              Production and Preview, then trigger a new deployment (<strong>Redeploy</strong>).
+              Vite inlines these values at build time, so an existing deployment keeps the old
+              bundle until it is rebuilt.
+            </p>
+          </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
             <div>
