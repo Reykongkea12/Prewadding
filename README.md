@@ -11,7 +11,7 @@ React + Vite + Tailwind + Framer Motion + React Router + Firebase Firestore.
 
 ## Routes
 - `/`                          public wedding site
-- `/invitation/:invitationId`  personal invitation (envelope "Dear <name>", RSVP, wishes)
+- `/invitation/:invitationId`  personal invitation (envelope "Dear <name>", RSVP)
 - `/admin/login`               admin sign in (Firebase email + password; local dev without Firebase keys uses demo admin / admin123)
 - `/admin`                     dashboard, `/admin/guests`, `/admin/history`, `/admin/rsvps`, `/admin/wishes`, `/admin/settings`
 
