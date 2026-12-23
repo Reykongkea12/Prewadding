@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Image,
+  Images,
   Users,
   History as HistoryIcon,
   CalendarCheck,
@@ -28,6 +29,7 @@ const NAV_ITEMS = [
   { to: '/admin/rsvps', label: 'RSVP Management', icon: CalendarCheck },
   { to: '/admin/gifts', label: 'Wedding Gifts', icon: HandCoins },
   { to: '/admin/wishes', label: 'Guest Wishes', icon: MessageSquare },
+  { to: '/admin/photos', label: 'Guest Photos', icon: Images },
   { to: '/admin/reports', label: 'Reports & Export', icon: FileText },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];

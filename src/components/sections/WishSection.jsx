@@ -70,15 +70,6 @@ const WishSection = ({ lang, guest }) => {
               <CheckCircle2 className="w-12 h-12 text-[#8C6B43] mx-auto mb-4" />
               <h3 className={`font-serif text-2xl text-[#34291F] mb-2 ${khmer ? 'font-khmer' : ''}`}>{t.successTitle}</h3>
               <p className={`text-sm text-[#34291F]/80 mb-6 ${khmer ? 'font-khmer leading-loose' : ''}`}>{t.successBody}</p>
-              <button
-                type="button"
-                onClick={() => setSent(false)}
-                className={`border border-[#34291F] px-6 py-3 text-xs tracking-[0.18em] uppercase text-[#34291F] hover:bg-[#34291F] hover:text-[#F8F4EC] transition-colors ${
-                  khmer ? 'font-khmer tracking-normal text-sm' : ''
-                }`}
-              >
-                {t.another}
-              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="space-y-5 relative">

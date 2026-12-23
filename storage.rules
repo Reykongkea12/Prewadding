@@ -14,30 +14,37 @@ service firebase.storage {
     // Wedding images uploaded from Admin → Wedding Content. Folders used by
     // the app: gift (ABA/KHQR image — the legacy "qr" folder name maps to
     // "gift"), hero, gallery, story, photos. Public can view them; only admin
-    // may upload/change. Gift receipts (wedding/gift-receipts) are excluded
-    // here and handled by the stricter rule below.
+    // may upload/change.
     match /wedding/{folder}/{fileName} {
       allow read: if folder != 'gift-receipts';
       allow write: if isAdmin();
     }
 
-    // Payment receipt screenshots uploaded by guests from the Remote Gift Form.
-    // - Anyone may create (upload) ONE new file in this folder only, and only
-    //   when it is a non-empty JPG/JPEG/PNG/WEBP image of at most 5 MB.
-    // - Guests cannot list/enumerate the folder (admin only), and cannot
-    //   overwrite or delete an uploaded receipt once created.
-    // - Files get unguessable unique names; their download URLs live in the
-    //   admin-only weddingGifts collection in Firestore.
-    match /wedding/gift-receipts/{fileName} {
+    // Guest photo uploads from the public "Guest Photo Gallery" section.
+    // - Guests are signed in with Firebase Auth (anonymous sign-in), so
+    //   request.auth.uid is their stable guest id for as long as the session
+    //   stays on the device.
+    // - A guest may CREATE files only inside their own folder
+    //   (user-photos/{their uid}/...), brand-new files only (resource == null
+    //   so nothing can be overwritten), JPG/JPEG/PNG/WEBP, 1 byte – 10 MB.
+    // - Anybody may download a file by its exact path/download URL, but nobody
+    //   can enumerate the folders except the admin (names are unguessable).
+    // - The owner (same uid) and the admin can delete a photo file. Files are
+    //   immutable: no updates/replacements.
+    // - Photo metadata (uploader name, status pending|approved|rejected) lives
+    //   in the userPhotos collection in Firestore (see firestore.rules).
+    match /user-photos/{userId}/{fileName} {
       allow get: if true;
       allow list: if isAdmin();
-      // resource == null guarantees this is a brand-new file: an existing
-      // receipt can never be overwritten by a guest.
-      allow create: if resource == null
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && resource == null
         && request.resource.size > 0
-        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
-      allow update, delete: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin()
+        || (request.auth != null && request.auth.uid == userId);
     }
   }
 }

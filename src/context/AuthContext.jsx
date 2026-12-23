@@ -78,7 +78,9 @@ function firebaseAuthErrorMessage(err) {
 // via Firebase Auth. Passwords are verified by Google's servers and never
 // exist in frontend code. Authorization is by UID only: a signed-in user is
 // the admin ONLY when user.uid === ADMIN_UID (VITE_ADMIN_UID). Any other
-// Firebase account is signed out immediately — there is no self-registration.
+// Firebase account (anonymous guest sessions included) is never treated as the
+// admin; guest photo uploads rely on Firebase anonymous sign-in, so anonymous
+// sessions are left alone instead of being signed out.
 //
 // The local demo login is a development helper only and is disabled in
 // production builds, so a deployment that is missing the Firebase env vars
@@ -102,9 +104,11 @@ export function AuthProvider({ children }) {
       auth,
       (user) => {
         const allowed = Boolean(user) && Boolean(ADMIN_UID) && user.uid === ADMIN_UID;
-        if (user && !allowed) {
-          // A signed-in Firebase account that is not the admin UID must never
-          // keep a session (e.g. a different account on a shared device).
+        // A signed-in Firebase account that is not the admin UID must never
+        // keep a session (e.g. a different account on a shared device).
+        // Anonymous sessions are the exception: guests use them for photo
+        // uploads and they never grant admin access.
+        if (user && !allowed && !user.isAnonymous) {
           signOut(auth).catch(() => {});
         }
         setIsAuthenticated(allowed);

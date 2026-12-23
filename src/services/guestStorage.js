@@ -357,6 +357,16 @@ export async function saveRSVP(first, second) {
     guestCount,
     numberOfGuests: guestCount,
     message: String(data.message || '').trim().slice(0, MAX_TEXT_LENGTH),
+    // Optional wedding photo, uploaded to Firebase Storage under
+    // `wedding-gallery/` by the RSVP photo flow. When absent (no photo
+    // selected) the RSVP still saves exactly as before. The client cannot set
+    // `photoUrl`/`photoPath` for an RSVP it did not upload: firestore.rules
+    // only allows them for the same anonymous uid that owns the file.
+    photoUrl: String(data.photoUrl || ''),
+    photoPath: String(data.photoPath || ''),
+    photoFileName: String(data.photoFileName || ''),
+    photoContentType: String(data.photoContentType || ''),
+    photoSize: Number(data.photoSize) || 0,
     submittedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -617,13 +627,18 @@ export const GuestService = {
 
 export const RsvpService = {
   async list() { await ensureDataReady(); return getRsvps(); },
-  async submit({ guest, attendance, guestCount, numberOfGuests, message }) {
+  async submit({ guest, attendance, guestCount, numberOfGuests, message, photo }) {
     return saveRSVP(guest?.id || guest?.invitationId, {
       attendance,
       guestCount,
       numberOfGuests,
       message,
       guestName: guest?.guestName || guest?.name,
+      photoUrl: photo?.imageUrl || '',
+      photoPath: photo?.storagePath || '',
+      photoFileName: photo?.fileName || '',
+      photoContentType: photo?.contentType || '',
+      photoSize: photo?.size || 0,
     });
   },
   async remove(id) { return deleteRsvp(id); },

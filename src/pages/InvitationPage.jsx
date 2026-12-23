@@ -12,6 +12,7 @@ import WeddingDetailsSection from '../components/sections/WeddingDetailsSection'
 import LocationSection from '../components/sections/LocationSection';
 import RSVPSection from '../components/sections/RSVPSection';
 
+
 /**
  * The full wedding page for a known guest.
  * Same sections as the public site, but RSVPs are saved in Firestore under
@@ -19,7 +20,7 @@ import RSVPSection from '../components/sections/RSVPSection';
  * on the invitation page (RSVP is the last section, followed by the footer,
  * exactly like the public site).
  */
-export default function InvitationPage({ guest, lang, setLang, onOpenInvitation, onRsvpSubmitted }) {
+export default function InvitationPage({ guest, invitationId, lang, setLang, onOpenInvitation, onRsvpSubmitted }) {
   return (
     <>
       <Navbar lang={lang} setLang={setLang} onOpenInvitation={onOpenInvitation} />
@@ -32,6 +33,7 @@ export default function InvitationPage({ guest, lang, setLang, onOpenInvitation,
         <WeddingDetailsSection lang={lang} />
         <LocationSection lang={lang} />
         <RSVPSection lang={lang} guest={guest} onSubmitted={onRsvpSubmitted} />
+
       </main>
 
       <MusicPlayer lang={lang} />

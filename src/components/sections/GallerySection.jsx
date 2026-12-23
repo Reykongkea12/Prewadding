@@ -15,7 +15,7 @@ const ASPECT_CLASSES = {
 const GalleryImage = ({ src, alt, className = '' }) => {
   const [status, setStatus] = useState('loading');
   return (
-    <div className="absolute inset-0">
+    <span className="absolute inset-0">
       {status !== 'error' && (
         <img
           src={src}
@@ -27,15 +27,15 @@ const GalleryImage = ({ src, alt, className = '' }) => {
         />
       )}
       {status === 'loading' && (
-        <div className="absolute inset-0 animate-pulse bg-[#D5B77A]/20" aria-hidden="true" />
+        <span className="absolute inset-0 animate-pulse bg-[#D5B77A]/20" aria-hidden="true" />
       )}
       {status === 'error' && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F8F4EC] p-4 text-center">
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#F8F4EC] p-4 text-center">
           <ImageOff className="h-8 w-8 text-[#8C6B43]" />
           <span className="text-xs text-[#8C6B43]">Photo unavailable</span>
-        </div>
+        </span>
       )}
-    </div>
+    </span>
   );
 };
 
@@ -114,15 +114,17 @@ const GallerySection = ({ lang }) => {
 
         <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
           {filteredPhotos.map((photo, idx) => (
-            <motion.figure
+            <motion.button
               key={photo.id}
               layout
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.5 }}
+              type="button"
               onClick={() => setLightboxIndex(idx)}
-              className="break-inside-avoid group relative cursor-pointer bg-[#F8F4EC] p-2.5 border border-[#D5B77A]/50 hover:border-[#8C6B43] transition-colors"
+              aria-label={lang === 'kh' ? photo.titleKh : photo.titleEn}
+              className="break-inside-avoid group relative cursor-pointer w-full block bg-[#F8F4EC] p-2.5 border border-[#D5B77A]/50 hover:border-[#8C6B43] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8C6B43]"
             >
               <div
                 className={`relative overflow-hidden ${ASPECT_CLASSES[photo.aspect] || 'aspect-[4/3]'}`}
@@ -133,16 +135,16 @@ const GallerySection = ({ lang }) => {
                   className="group-hover:scale-105"
                 />
               </div>
-                <div className="absolute inset-0 bg-[#34291F]/0 group-hover:bg-[#34291F]/35 transition-colors duration-500 flex items-end p-5">
+                <div className="absolute inset-0 bg-[#34291F]/0 group-hover:bg-[#34291F]/35 transition-colors duration-500 [@media(hover:none)]:bg-[#34291F]/35 flex items-end p-5">
                   <figcaption
-                    className={`opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#F8F4EC] text-sm tracking-wide ${
+                    className={`opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-300 text-[#F8F4EC] text-sm tracking-wide ${
                       lang === 'kh' ? 'font-khmer' : 'font-serif italic'
                     }`}
                   >
                     {lang === 'kh' ? photo.titleKh : photo.titleEn}
                   </figcaption>
                 </div>
-            </motion.figure>
+            </motion.button>
           ))}
         </div>
       </div>

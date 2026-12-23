@@ -216,13 +216,11 @@ service cloud.firestore {
         && request.resource.data.message.size() <= 1000
         && request.resource.data.attendanceType == 'cannot_attend'
         && request.resource.data.paymentStatus == 'pending_verification'
-        && request.resource.data.receiptImageUrl is string
-        && request.resource.data.receiptImageUrl.size() <= 500
-        && (request.resource.data.receiptImageUrl == ''
-            || request.resource.data.receiptImageUrl.matches(
-                 'https://firebasestorage[.]googleapis[.]com/v0/b/[A-Za-z0-9._-]+/o/wedding%2Fgift-receipts%2F.*'))
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+         && request.resource.data.receiptImageUrl is string
+         && request.resource.data.receiptImageUrl.size() <= 500
+         && (request.resource.data.receiptImageUrl == ''
+             || request.resource.data.receiptImageUrl.matches(
+                  'https://firebasestorage[.]googleapis[.]com/v0/b/[A-Za-z0-9._-]+/o/wedding%2Fgift-receipts%2F.*'))
     }
 
     // Anything not explicitly allowed above (e.g. new/unknown collections)

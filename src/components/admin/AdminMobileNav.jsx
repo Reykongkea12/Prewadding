@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Database, UserPlus, Users } from 'lucide-react';
+import { Database, Images, UserPlus, Users } from 'lucide-react';
 
 /**
  * "File PDF" icon.
@@ -42,7 +42,7 @@ const FilePdfIcon = ({ size = 22, strokeWidth = 1.8, className }) => (
 const GUESTS_PATH = '/admin/guests';
 
 /**
- * The four mobile destinations.
+ * The mobile destinations.
  * "Add User" goes to Guest Management with ?add=1, which GuestManagement reads
  * to open the "Add guest" form straight away.
  */
@@ -51,6 +51,7 @@ const NAV_ITEMS = [
   { key: 'data', label: 'Data User', icon: Database, to: GUESTS_PATH, guestsMode: 'data' },
   { key: 'pdf', label: 'PDF', icon: FilePdfIcon, to: '/admin/reports' },
   { key: 'list', label: 'List User', icon: Users, to: '/admin/history' },
+  { key: 'photos', label: 'Photos', icon: Images, to: '/admin/photos' },
 ];
 
 /** Which item should be highlighted for the current URL. */
@@ -84,7 +85,7 @@ export default function AdminMobileNav() {
           const active = isItemActive(item, location);
           const Icon = item.icon;
           return (
-            <li key={item.key} className="flex-1">
+            <li key={item.key} className="min-w-0 flex-1">
               <Link
                 to={item.to}
                 aria-current={active ? 'page' : undefined}

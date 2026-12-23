@@ -7,21 +7,17 @@ import {
   Copy,
   Gift,
   Heart,
-  ImagePlus,
   Info,
   Loader2,
   QrCode,
-  X,
 } from 'lucide-react';
 
 import { COUPLE_CONFIG } from '../../data/coupleConfig';
 import { UI_TEXT } from '../../data/uiText';
 import {
   MAX_GIFT_AMOUNT,
-  RECEIPT_ACCEPT,
   formatGiftAmount,
   submitWeddingGift,
-  validateReceiptFile,
 } from '../../services/weddingGifts';
 import { KbachCornerOrnament, KhmerLotusMotif } from '../ornaments/KhmerOrnaments';
 
@@ -29,19 +25,12 @@ import { KbachCornerOrnament, KhmerLotusMotif } from '../ornaments/KhmerOrnament
  * Wedding Gift panel rendered INSIDE RSVPSection (no own section, no route)
  * when the guest chooses "cannot attend".
  *   Left  — ABA KHQR from COUPLE_CONFIG.gift (Admin → Wedding Content).
- *   Right — Remote Gift Form saved to Firestore weddingGifts, with an optional
- *           receipt screenshot in Firebase Storage wedding/gift-receipts.
+ *   Right — Remote Gift Form saved to Firestore weddingGifts.
  * attendanceType and paymentStatus are forced in weddingGifts.js and by
  * firestore.rules, so a gift always arrives as 'pending_verification'.
  */
 const PHONE_REGEX = /^[+\d][\d\s\-()]{5,19}$/;
 const EMPTY_FORM = { fullName: '', phone: '', amount: '', currency: 'USD', message: '', attend: false };
-
-const formatFileSize = (bytes) => {
-  const size = Number(bytes) || 0;
-  if (size >= 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(size / 1024))} KB`;
-};
 
 const fieldClass = (invalid, extra = '') =>
   `w-full bg-[#F8F4EC]/60 border px-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43] ${
@@ -55,15 +44,11 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
 
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, fullName: initialName || '' }));
   const [errors, setErrors] = useState({});
-  const [receiptFile, setReceiptFile] = useState(null);
-  const [receiptPreview, setReceiptPreview] = useState('');
-  const [receiptError, setReceiptError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitted, setSubmitted] = useState(null);
   const [qrError, setQrError] = useState(false);
   const [copied, setCopied] = useState(false);
-  const receiptInputRef = useRef(null);
   const submittingRef = useRef(false);
 
   // Prefill the gift name from the RSVP name while the gift name is still
@@ -73,17 +58,6 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
     setForm((prev) => (prev.fullName ? prev : { ...prev, fullName: initialName }));
   }, [initialName, submitted]);
 
-  // Object URL preview for the selected receipt image; revoked when replaced.
-  useEffect(() => {
-    if (!receiptFile) {
-      setReceiptPreview('');
-      return undefined;
-    }
-    const url = URL.createObjectURL(receiptFile);
-    setReceiptPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [receiptFile]);
-
   const setField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => {
@@ -92,26 +66,6 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
       delete next[key];
       return next;
     });
-  };
-
-  const receiptErrorMessage = (err) => {
-    if (err && err.code === 'receipt/size') return t.errors.receiptSize;
-    if (err && err.code === 'receipt/empty') return t.errors.receiptEmpty;
-    return t.errors.receiptType;
-  };
-
-  const handleReceiptChange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      validateReceiptFile(file);
-      setReceiptError('');
-      setReceiptFile(file);
-    } catch (err) {
-      setReceiptError(receiptErrorMessage(err));
-      setReceiptFile(null);
-    }
   };
 
   const handleCopy = async () => {
@@ -148,15 +102,6 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
     e.preventDefault();
     if (submittingRef.current) return;
     setSubmitError('');
-    if (receiptFile) {
-      try {
-        validateReceiptFile(receiptFile);
-      } catch (err) {
-        setReceiptError(receiptErrorMessage(err));
-        setReceiptFile(null);
-        return;
-      }
-    }
     if (!validate()) return;
     submittingRef.current = true;
     setSubmitting(true);
@@ -167,14 +112,11 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
         amount: form.amount,
         currency: form.currency,
         message: form.message,
-        receiptFile,
       });
       setSubmitted(saved);
       setForm(EMPTY_FORM);
       setErrors({});
       setSubmitError('');
-      setReceiptError('');
-      setReceiptFile(null);
     } catch (err) {
       console.error('Wedding gift submission failed:', err);
       setSubmitError(lang === 'en' && err && err.message ? err.message : t.errors.submitFailed);
@@ -471,74 +413,6 @@ const WeddingGiftForm = ({ lang, initialName = '', onBack }) => {
                   placeholder={t.messagePlaceholder}
                   className={fieldClass(false, khmer ? 'font-khmer' : '')}
                 />
-              </div>
-
-              <div>
-                <label htmlFor="gift-receipt" className={labelClass}>
-                  {t.receipt} <span className={optionalClass}>({t.optional})</span>
-                </label>
-                <input
-                  id="gift-receipt"
-                  ref={receiptInputRef}
-                  type="file"
-                  accept={RECEIPT_ACCEPT}
-                  className="hidden"
-                  onChange={handleReceiptChange}
-                />
-                {receiptPreview && receiptFile ? (
-                  <div className="flex items-start gap-4 border border-[#D5B77A]/70 bg-[#F8F4EC]/60 p-3">
-                    <img
-                      src={receiptPreview}
-                      alt={t.receipt}
-                      className="h-24 w-24 shrink-0 border border-[#D5B77A]/60 bg-white object-cover"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-[#34291F]">{receiptFile.name}</p>
-                      <p className="text-xs text-[#34291F]/60">{formatFileSize(receiptFile.size)}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => receiptInputRef.current && receiptInputRef.current.click()}
-                          className={`inline-flex items-center gap-1.5 border border-[#D5B77A] px-3 py-1.5 text-xs uppercase tracking-wider text-[#34291F] hover:bg-[#F1E9DA] ${
-                            khmer ? 'font-khmer tracking-normal' : ''
-                          }`}
-                        >
-                          <ImagePlus className="h-3.5 w-3.5" />
-                          {t.receiptChange}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setReceiptFile(null)}
-                          className={`inline-flex items-center gap-1.5 border border-red-300 px-3 py-1.5 text-xs uppercase tracking-wider text-[#8C2F2F] hover:bg-red-50 ${
-                            khmer ? 'font-khmer tracking-normal' : ''
-                          }`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          {t.receiptRemove}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => receiptInputRef.current && receiptInputRef.current.click()}
-                    className="flex w-full flex-col items-center justify-center gap-2 border border-dashed border-[#D5B77A] bg-[#F8F4EC]/60 px-4 py-6 text-center transition-colors hover:bg-[#F1E9DA]"
-                  >
-                    <ImagePlus className="h-6 w-6 text-[#8C6B43]" />
-                    <span className={`text-sm text-[#34291F] ${khmer ? 'font-khmer' : ''}`}>
-                      {t.receiptChoose}
-                    </span>
-                    <span className={`text-xs text-[#34291F]/60 ${khmer ? 'font-khmer' : ''}`}>
-                      {t.receiptHint}
-                    </span>
-                  </button>
-                )}
-                {receiptError && (
-                  <p role="alert" className={errorClass}>
-                    {receiptError}
-                  </p>
-                )}
               </div>
 
               <div>

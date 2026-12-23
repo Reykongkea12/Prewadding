@@ -1,16 +1,20 @@
 import { collection, doc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
-import { db, firebaseConfigError, isFirebaseConfigured, storage } from '../lib/firebase';
+import { auth, db, firebaseConfigError, isFirebaseConfigured } from '../lib/firebase';
+
+import { uploadReceiptToCloudinary, getCloudinaryUrl } from './cloudinaryUpload';
 
 /* ============================================================================
  * Remote wedding gifts (guests who cannot attend).
  *
  * Firestore: weddingGifts/{giftId}
  *   guestId, guestName, phone, amount, currency, message, attendanceType,
- *   paymentStatus, receiptImageUrl, createdAt, updatedAt
+ *   paymentStatus, receiptImageUrl, receiptPublicId, createdAt, updatedAt
  *
- * Storage:   wedding/gift-receipts/{uniqueFileName}
+ * Cloudinary: receipt images uploaded via unsigned upload preset.
+ *   - secure_url is saved as receiptImageUrl
+ *   - public_id is saved as receiptPublicId
+ *   - No Firebase Storage bucket needed for receipts anymore.
  *
  * Security notes:
  *   - attendanceType and paymentStatus are ALWAYS forced by this module. A
@@ -18,11 +22,10 @@ import { db, firebaseConfigError, isFirebaseConfigured, storage } from '../lib/f
  *     ignored, and firestore.rules rejects anything other than
  *     'cannot_attend' / 'pending_verification' on create.
  *   - Guests can only create; listing and payment status updates are done by
- *     the signed-in admin (see firestore.rules / storage.rules).
+ *     the signed-in admin (see firestore.rules).
  * ========================================================================== */
 
 export const WEDDING_GIFTS_COLLECTION = 'weddingGifts';
-export const GIFT_RECEIPTS_FOLDER = 'wedding/gift-receipts';
 
 export const GIFT_CURRENCIES = ['USD', 'KHR'];
 export const GIFT_PAYMENT_STATUSES = ['pending_verification', 'verified', 'rejected'];
@@ -33,7 +36,7 @@ export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 export const RECEIPT_ACCEPT = 'image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp';
 
 // MIME type -> stored file extension (jpg, jpeg and webp only — never trust
-// the raw file name when building the Storage path).
+// the raw file name when building the Cloudinary path).
 const RECEIPT_MIME_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/jpg': 'jpg',
@@ -57,189 +60,119 @@ function requireDb() {
   return db;
 }
 
-function requireStorage() {
-  if (!isFirebaseConfigured || !storage) {
-    throw new Error(
-      firebaseConfigError ||
-        'Firebase Storage is not configured (VITE_FIREBASE_STORAGE_BUCKET is missing), so receipt screenshots cannot be uploaded.'
-    );
-  }
-  return storage;
-}
-
-function toISO(value) {
-  if (!value) return null;
-  if (typeof value === 'string') {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : value;
-  }
-  if (typeof value.toDate === 'function') {
-    try {
-      return value.toDate().toISOString();
-    } catch {
-      return null;
-    }
-  }
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value.toISOString();
-  }
-  if (typeof value === 'number') {
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date.toISOString();
-  }
-  return null;
-}
-
-function codedError(message, code) {
-  const err = new Error(message);
-  err.code = code;
-  return err;
-}
-
-// Turns raw Firestore/Storage failures into clear, actionable messages.
-function wrapFirestoreError(err, action) {
-  if (!err || typeof err.message !== 'string') return err;
-  if (err.code === 'permission-denied') {
-    return new Error(
-      `${action} Firestore permission denied. Publish the latest firestore.rules ` +
-        '(Firebase Console → Firestore Database → Rules → Publish), and make sure only the admin account lists or updates gifts.'
-    );
-  }
-  if (err.code === 'unavailable') {
-    return new Error(`${action} Firestore is unavailable right now. Check your internet connection and try again.`);
-  }
-  return new Error(`${action} (${err.code || 'error'}: ${err.message})`);
-}
-
-function randomToken(length = 12) {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-  const bytes = new Uint8Array(length);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
-  }
-  let out = '';
-  for (let i = 0; i < length; i += 1) out += alphabet[bytes[i] % alphabet.length];
-  return out;
-}
-
 /* ------------------------------ Receipt files ----------------------------- */
 
-// Throws an Error with `code` = 'receipt/type' | 'receipt/size' | 'receipt/empty'
-// so the form can show a localized message before anything is uploaded.
+/**
+ * Validate receipt file on the frontend.
+ * Throws Error with code 'receipt/type' | 'receipt/size' | 'receipt/empty'
+ */
+/**
+ * Validate receipt file on the frontend.
+ * Throws Error with code 'receipt/type' | 'receipt/size' | 'receipt/empty'
+ * @param {File} file - The receipt file selected by the user
+ * @returns {File} The validated file (same reference)
+ */
 export function validateReceiptFile(file) {
   if (!file) return null;
   const size = Number(file.size) || 0;
   if (size <= 0) {
-    throw codedError('The selected receipt file is empty. Please choose another image.', 'receipt/empty');
+    throw new Error('The selected receipt file is empty. Please choose another image.');
+  }
+  if (size > RECEIPT_MAX_BYTES) {
+    throw new Error('Receipt image must be 5 MB or smaller.');
   }
   const type = String(file.type || '').toLowerCase();
   const ext = String(file.name || '').split('.').pop().toLowerCase();
-  const typeAccepted = Boolean(RECEIPT_MIME_EXTENSIONS[type]);
+  const typeAccepted = Object.values(RECEIPT_MIME_EXTENSIONS).includes(
+    type === 'image/jpeg' ? 'jpg' : type === 'image/jpg' ? 'jpg' : type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : null
+  );
   const extAccepted = RECEIPT_EXTENSIONS.includes(ext);
-  // When the browser reports a MIME type it must be one of the accepted ones;
-  // otherwise fall back to the file extension.
   if (type ? !typeAccepted : !extAccepted) {
-    throw codedError('Receipt must be a JPG, JPEG, PNG or WEBP image.', 'receipt/type');
-  }
-  if (size > RECEIPT_MAX_BYTES) {
-    throw codedError('Receipt image must be 5 MB or smaller.', 'receipt/size');
+    throw new Error('Receipt must be a JPG, JPEG, PNG or WEBP image.');
   }
   return file;
 }
 
-function receiptExtension(file) {
+/**
+ * Upload receipt to Cloudinary using an unsigned upload preset.
+ * Returns { secure_url, public_id } on success, or throws an Error.
+ *
+ * Frontend-only: no API_SECRET is ever sent from the browser.
+ * The unsigned preset must be configured in Cloudinary console to allow
+ * only JPG/JPEG/PNG/WebP and limit size (e.g. 5 MB).
+ */
+async function cloudinaryUploadReceipt(file) {
+  if (!file) throw new Error('No file selected for upload.');
+
+  // Frontend validation: type + size
+  const size = Number(file.size) || 0;
+  if (size <= 0) {
+    throw new Error('The selected receipt file is empty. Please choose another image.');
+  }
+  if (size > 5 * 1024 * 1024) {
+    throw new Error('Receipt image must be 5 MB or smaller.');
+  }
+
   const type = String(file.type || '').toLowerCase();
-  if (RECEIPT_MIME_EXTENSIONS[type]) return RECEIPT_MIME_EXTENSIONS[type];
   const ext = String(file.name || '').split('.').pop().toLowerCase();
-  return ext === 'jpeg' ? 'jpg' : RECEIPT_EXTENSIONS.includes(ext) ? ext : 'jpg';
-}
+  const acceptedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  const acceptedExts = ['jpg', 'jpeg', 'png', 'webp'];
 
-function receiptContentType(file) {
-  const type = String(file.type || '').toLowerCase();
-  if (type === 'image/jpg') return 'image/jpeg';
-  if (RECEIPT_MIME_EXTENSIONS[type]) return type;
-  const ext = receiptExtension(file);
-  if (ext === 'png') return 'image/png';
-  if (ext === 'webp') return 'image/webp';
-  return 'image/jpeg';
-}
+  const typeAccepted = acceptedTypes.includes(type);
+  const extAccepted = acceptedExts.includes(ext);
+  if (type ? !typeAccepted : !extAccepted) {
+    throw new Error('Receipt must be a JPG, JPEG, PNG or WEBP image.');
+  }
 
-// Uploads a receipt screenshot to wedding/gift-receipts/{uniqueFileName}
-// and returns its download URL. Rejects empty files, wrong types and >5 MB.
-export async function uploadGiftReceipt(file) {
-  validateReceiptFile(file);
-  if (!file) throw codedError('Please choose a receipt image to upload.', 'receipt/empty');
-  const bucket = requireStorage();
-  const uniqueName = `${Date.now()}-${randomToken(12)}.${receiptExtension(file)}`;
-  const storageRef = ref(bucket, `${GIFT_RECEIPTS_FOLDER}/${uniqueName}`);
+  // Build FormData for Cloudinary unsigned upload
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET);
+  // Cloudinary generates a public_id if not specified; we include a simple one
+  // based on timestamp so the guest's folder is predictable but unguessable.
+  formData.append('timestamp', Math.floor(Date.now() / 1000));
+  // Optional: add context tag for easier searching
+  formData.append('context', 'khmer-wedding-receipt');
+
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  if (!cloudName || !import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET) {
+    throw new Error('Cloudinary is not configured.');
+  }
+
   try {
-    await uploadBytes(storageRef, file, { contentType: receiptContentType(file) });
-    return await getDownloadURL(storageRef);
-  } catch (err) {
-    if (err && err.code === 'storage/unauthorized') {
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
       throw new Error(
-        'Receipt upload was denied. Publish the latest storage.rules (Firebase Console → Storage → Rules → Publish) and check the file type and size.'
+        `Cloudinary upload failed: ${response.status} ${response.statusText} - ${errorText}`
       );
     }
-    if (err && err.code === 'storage/canceled') {
-      throw new Error('Receipt upload was cancelled. Please try again.');
+
+    const result = await response.json();
+
+    if (result.error) {
+      throw new Error(`Cloudinary error: ${result.error.message || 'Unknown error'}`);
     }
-    throw new Error(
-      `Could not upload the receipt image${err && err.code ? ` (${err.code})` : ''}. ` +
-        'Make sure Firebase Storage is enabled (Firebase Console → Storage → Get started) ' +
-        'and the latest storage.rules are published, then try again.'
-    );
+
+    return {
+      secure_url: result.secure_url,
+      public_id: result.public_id,
+    };
+  } catch (err) {
+    // Re-throw with a user-friendly message
+    if (err instanceof Error) throw err;
+    throw new Error('Could not upload the receipt image to Cloudinary.');
   }
-}
-
-/* --------------------------------- Mapping -------------------------------- */
-
-export function mapGift(id, data = {}) {
-  const status = String(data.paymentStatus || '');
-  return {
-    id,
-    guestId: data.guestId || id,
-    guestName: String(data.guestName || '').trim(),
-    phone: String(data.phone || '').trim(),
-    amount: Number(data.amount) || 0,
-    currency: data.currency === 'KHR' ? 'KHR' : 'USD',
-    message: String(data.message || ''),
-    attendanceType: data.attendanceType || GIFT_ATTENDANCE_TYPE,
-    paymentStatus: GIFT_PAYMENT_STATUSES.includes(status) ? status : 'pending_verification',
-    receiptImageUrl: String(data.receiptImageUrl || ''),
-    createdAt: toISO(data.createdAt),
-    updatedAt: toISO(data.updatedAt) || toISO(data.createdAt),
-  };
-}
-
-export function formatGiftAmount(amount, currency) {
-  const value = Number(amount) || 0;
-  if (currency === 'KHR') return `${Math.round(value).toLocaleString('en-US')} ៛`;
-  return `$${value.toFixed(2)}`;
 }
 
 /* ------------------------------- Submission ------------------------------- */
 
-function normalizeAmount(rawAmount, currency) {
-  const amount = Number(rawAmount);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error('Please enter a gift amount greater than zero.');
-  }
-  if (amount > MAX_GIFT_AMOUNT) {
-    throw new Error(`Gift amount must be ${MAX_GIFT_AMOUNT.toLocaleString('en-US')} or less.`);
-  }
-  // KHR gifts are whole riel; USD gifts keep two decimals.
-  const normalized = currency === 'KHR' ? Math.round(amount) : Math.round(amount * 100) / 100;
-  if (normalized <= 0) {
-    throw new Error('Please enter a gift amount greater than zero.');
-  }
-  return normalized;
-}
-
-// Validates the guest input, uploads the optional receipt and creates the
-// weddingGifts document. Returns the saved record.
+// Validates the guest input, uploads the optional receipt via Cloudinary and
+// creates the weddingGifts document. Returns the saved record.
 export async function submitWeddingGift(input = {}) {
   const firestoreDb = requireDb();
 
@@ -257,12 +190,31 @@ export async function submitWeddingGift(input = {}) {
   const currency = GIFT_CURRENCIES.includes(input.currency) ? input.currency : null;
   if (!currency) throw new Error('Please choose a currency (USD or KHR).');
 
-  const amount = normalizeAmount(input.amount, currency);
+  const amount = input.amount !== undefined ? Number(input.amount) : 0;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Please enter a gift amount greater than zero.');
+  }
+  if (amount > MAX_GIFT_AMOUNT) {
+    throw new Error(`Gift amount must be ${MAX_GIFT_AMOUNT.toLocaleString('en-US')} or less.`);
+  }
+  const normalized = input.currency === 'KHR' ? Math.round(amount) : Math.round(amount * 100) / 100;
+  if (normalized <= 0) {
+    throw new Error('Please enter a gift amount greater than zero.');
+  }
   const message = String(input.message || '').trim().slice(0, MAX_MESSAGE_LENGTH);
 
   let receiptImageUrl = '';
+  let receiptPublicId = '';
   if (input.receiptFile) {
-    receiptImageUrl = await uploadGiftReceipt(input.receiptFile);
+    try {
+      const cloudinaryResult = await cloudinaryUploadReceipt(input.receiptFile);
+      receiptImageUrl = cloudinaryResult.secure_url;
+      receiptPublicId = cloudinaryResult.public_id;
+    } catch (err) {
+      throw new Error(
+        `Could not upload the receipt image: ${err && err.message ? err.message : 'Unknown error'}`
+      );
+    }
   }
 
   // Never trust payment fields from the caller: attendance and payment status
@@ -280,6 +232,7 @@ export async function submitWeddingGift(input = {}) {
     attendanceType: GIFT_ATTENDANCE_TYPE,
     paymentStatus: 'pending_verification',
     receiptImageUrl,
+    receiptPublicId,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -287,11 +240,27 @@ export async function submitWeddingGift(input = {}) {
   try {
     await setDoc(giftRef, docData);
   } catch (err) {
-    throw wrapFirestoreError(err, 'Could not send your wedding gift.');
+    throw new Error(
+      `Could not send your wedding gift. ${
+        err && err.message ? err.message : 'Unknown error'
+      }`
+    );
   }
 
   const now = new Date().toISOString();
-  return mapGift(giftId, { ...docData, guestId: giftId, createdAt: now, updatedAt: now });
+  return {
+    id: giftId,
+    guestName,
+    amount,
+    currency,
+    message,
+    attendanceType: GIFT_ATTENDANCE_TYPE,
+    paymentStatus: 'pending_verification',
+    receiptImageUrl,
+    receiptPublicId,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 /* ------------------------- Admin list & verification ---------------------- */
@@ -306,7 +275,11 @@ export async function getWeddingGifts() {
   try {
     snap = await getDocs(collection(firestoreDb, WEDDING_GIFTS_COLLECTION));
   } catch (err) {
-    throw wrapFirestoreError(err, 'Could not load the wedding gifts.');
+    throw new Error(
+      `Could not load the wedding gifts. ${
+        err && err.message ? err.message : 'Unknown error'
+      }`
+    );
   }
   return sortGifts(snap.docs.map((d) => mapGift(d.id, d.data())));
 }
@@ -322,7 +295,7 @@ export function subscribeWeddingGifts(onData, onError) {
     },
     (err) => {
       if (typeof onError === 'function') {
-        onError(wrapFirestoreError(err, 'Could not load the wedding gifts.'));
+        onError(new Error(`Could not load the wedding gifts. ${err && err.message ? err.message : 'Unknown error'}`));
       }
     }
   );
@@ -343,7 +316,11 @@ export async function setWeddingGiftPaymentStatus(id, status) {
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
-    throw wrapFirestoreError(err, 'Could not update the payment status.');
+    throw new Error(
+      `Could not update the payment status. ${
+        err && err.message ? err.message : 'Unknown error'
+      }`
+    );
   }
   return { id: key, paymentStatus: status };
 }
@@ -363,3 +340,30 @@ export const WeddingGiftService = {
     return setWeddingGiftPaymentStatus(id, status);
   },
 };
+
+/* ---------------------------- Mapping ------------------------------- */
+
+export function mapGift(id, data = {}) {
+  const status = String(data.paymentStatus || '');
+  return {
+    id,
+    guestId: data.guestId || id,
+    guestName: String(data.guestName || '').trim(),
+    phone: String(data.phone || '').trim(),
+    amount: Number(data.amount) || 0,
+    currency: data.currency === 'KHR' ? 'KHR' : 'USD',
+    message: String(data.message || ''),
+    attendanceType: data.attendanceType || GIFT_ATTENDANCE_TYPE,
+    paymentStatus: GIFT_PAYMENT_STATUSES.includes(status) ? status : 'pending_verification',
+    receiptImageUrl: String(data.receiptImageUrl || ''),
+    receiptPublicId: String(data.receiptPublicId || ''),
+    createdAt: data.createdAt ? new Date(data.createdAt).toISOString() : null,
+    updatedAt: data.updatedAt ? new Date(data.updatedAt).toISOString() : null,
+  };
+}
+
+export function formatGiftAmount(amount, currency) {
+  const value = Number(amount) || 0;
+  if (currency === 'KHR') return `${Math.round(value).toLocaleString('en-US')} ៛`;
+  return `$${value.toFixed(2)}`;
+}

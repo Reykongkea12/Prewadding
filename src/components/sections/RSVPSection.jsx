@@ -1,6 +1,11 @@
-import React, { useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, Info, Users, Loader2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Info,
+  Users,
+  Loader2,
+} from 'lucide-react';
 
 import { UI_TEXT } from '../../data/uiText';
 import { RsvpService } from '../../services/guestStorage';
@@ -14,11 +19,12 @@ import WeddingGiftForm from './WeddingGiftForm';
  *  - Personal invitation (/invitation/:id): pass `guest` and the answer is saved
  *    in Firestore under this guest's invitation ID.
  *  - "Cannot attend" reveals the Wedding Gift panel (WeddingGiftForm) inline,
- *    directly below the attendance selection — same page, same section, no route.
+ *    directly below the attendance selection â€” same page, same section, no route.
  *    "Will attend" keeps the existing attending flow untouched.
  */
 const RSVPSection = ({ lang, guest, onSubmitted }) => {
   const t = UI_TEXT[lang];
+  const khmer = lang === 'kh';
   const emptyForm = { fullName: guest?.name || '', attendance: 'accept', guests: 2, message: '' };
   const [formData, setFormData] = useState(emptyForm);
   const [errors, setErrors] = useState({});
@@ -28,6 +34,44 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
   // Wedding Gift panel: revealed ONLY after the guest picks "cannot attend".
   const [showGift, setShowGift] = useState(false);
   const attendanceRef = useRef(null);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate() || submitting) return;
+    setSubmitError('');
+
+    const accepted = formData.attendance === 'accept';
+    const entry = {
+      ...formData,
+      guests: accepted ? Number(formData.guests) : 0,
+      submittedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    if (guest) {
+      setSubmitting(true);
+      try {
+        await RsvpService.submit({
+          guest,
+          attendance: accepted ? 'confirmed' : 'declined',
+          guestCount: entry.guests,
+          message: formData.message,
+        });
+        onSubmitted?.(accepted ? 'confirmed' : 'declined');
+      } catch (err) {
+        console.error('RSVP failed:', err);
+        setSubmitting(false);
+        if (err && err.code === 'rsvp/already-submitted') {
+          setSubmitError(t.rsvp.alreadySubmitted);
+          return;
+        }
+        setSubmitError(t.rsvp.submitFailed);
+        return;
+      }
+      setSubmitting(false);
+    }
+
+    setSubmittedEntry(entry);
+  };
 
   const selectAttendance = (value) => {
     setFormData((prev) => ({ ...prev, attendance: value }));
@@ -63,7 +107,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const handleRsvpSubmit = async (e) => {
     e.preventDefault();
     if (!validate() || submitting) return;
     setSubmitError('');
@@ -183,8 +227,8 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 )}
                 {submittedEntry.message && (
                   <p>
-                    <strong className="text-[#8C6B43]">{t.rsvp.message}:</strong> “
-                    {submittedEntry.message}”
+                    <strong className="text-[#8C6B43]">{t.rsvp.message}:</strong> â€œ
+                    {submittedEntry.message}â€
                   </p>
                 )}
               </div>
@@ -268,7 +312,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 </div>
               </div>
 
-              {/* Wedding Gift panel — expands directly below the attendance
+              {/* Wedding Gift panel â€” expands directly below the attendance
                   selection when the guest chooses "cannot attend". */}
               <AnimatePresence initial={false}>
                 {showGift && (
@@ -352,7 +396,7 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                   <p
                     role="alert"
                     className={`border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 ${
-                      lang === 'kh' ? 'font-khmer' : ''
+                      khmer ? 'font-khmer' : ''
                     }`}
                   >
                     {submitError}
@@ -379,3 +423,5 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
 };
 
 export default RSVPSection;
+
+

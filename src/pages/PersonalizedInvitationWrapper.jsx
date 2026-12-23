@@ -66,6 +66,7 @@ export default function PersonalizedInvitationWrapper() {
 
         <InvitationPage
           guest={guest}
+          invitationId={invitationId}
           lang={lang}
           setLang={setLang}
           onOpenInvitation={() => setEnvelopeOpen(true)}
