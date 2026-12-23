@@ -99,6 +99,8 @@ export function mapRsvp(id, data = {}) {
     guestCount,
     numberOfGuests: guestCount,
     message: String(data.message || '').slice(0, 1000),
+    giftAmount: Number(data.giftAmount) || 0,
+    giftCurrency: data.giftCurrency === 'KHR' ? 'KHR' : (data.giftCurrency === 'USD' ? 'USD' : ''),
     submittedAt,
     createdAt: toISO(data.createdAt) || submittedAt,
     updatedAt: toISO(data.updatedAt) || toISO(data.dataUpdatedAt) || submittedAt,

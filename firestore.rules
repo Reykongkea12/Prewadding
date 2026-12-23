@@ -109,8 +109,9 @@ service cloud.firestore {
         return isInvitationId(invitationId)
           && data.keys().hasOnly([
             'guestId', 'invitationId', 'guestName', 'attendance', 'status',
-            'guestCount', 'numberOfGuests', 'message', 'submittedAt', 'createdAt', 'updatedAt'])
-          && data.keys().hasAll([
+            'guestCount', 'numberOfGuests', 'message', 'submittedAt', 'createdAt', 'updatedAt',
+            'giftAmount', 'giftCurrency'])
+        && data.keys().hasAll([
             'guestId', 'invitationId', 'guestName', 'attendance', 'status',
             'guestCount', 'numberOfGuests', 'message', 'submittedAt', 'createdAt', 'updatedAt'])
           && data.invitationId == invitationId
@@ -131,6 +132,8 @@ service cloud.firestore {
           && data.numberOfGuests == data.guestCount
           && data.message is string
           && data.message.size() <= 1000
+          && (!('giftAmount' in data) || (data.giftAmount is number && data.giftAmount >= 0 && data.giftAmount <= 1000000))
+          && (!('giftCurrency' in data) || data.giftCurrency in ['USD', 'KHR', ''])
           && data.submittedAt == request.time
           && data.createdAt == request.time
           && data.updatedAt == request.time;
@@ -200,7 +203,7 @@ service cloud.firestore {
       allow get, list, update, delete: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(
             ['guestId', 'guestName', 'phone', 'amount', 'currency', 'message',
-             'attendanceType', 'paymentStatus', 'receiptImageUrl', 'createdAt', 'updatedAt'])
+             'attendanceType', 'paymentStatus', 'receiptImageUrl', 'receiptPublicId', 'createdAt', 'updatedAt'])
         && request.resource.data.guestId is string
         && request.resource.data.guestId == giftId
         && request.resource.data.guestName is string
@@ -220,7 +223,11 @@ service cloud.firestore {
          && request.resource.data.receiptImageUrl.size() <= 500
          && (request.resource.data.receiptImageUrl == ''
              || request.resource.data.receiptImageUrl.matches(
+                  'https://res[.]cloudinary[.]com/[A-Za-z0-9._-]+/image/upload/v[0-9]+/.*')
+             || request.resource.data.receiptImageUrl.matches(
                   'https://firebasestorage[.]googleapis[.]com/v0/b/[A-Za-z0-9._-]+/o/wedding%2Fgift-receipts%2F.*'))
+         && request.resource.data.receiptPublicId is string
+         && request.resource.data.receiptPublicId.size() <= 200;
     }
 
     // Anything not explicitly allowed above (e.g. new/unknown collections)

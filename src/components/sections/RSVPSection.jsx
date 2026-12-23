@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   CheckCircle2,
   Info,
@@ -8,19 +8,16 @@ import {
 } from 'lucide-react';
 
 import { UI_TEXT } from '../../data/uiText';
+import { COUPLE_CONFIG } from '../../data/coupleConfig';
 import { RsvpService } from '../../services/guestStorage';
 import { KhmerLotusMotif } from '../ornaments/KhmerOrnaments';
-import DeclineGiftCard from './DeclineGiftCard';
-import WeddingGiftForm from './WeddingGiftForm';
 
 /**
  * RSVP form.
  *  - Public site (/): demo behaviour, nothing is saved.
  *  - Personal invitation (/invitation/:id): pass `guest` and the answer is saved
  *    in Firestore under this guest's invitation ID.
- *  - "Cannot attend" reveals the Wedding Gift panel (WeddingGiftForm) inline,
- *    directly below the attendance selection â€” same page, same section, no route.
- *    "Will attend" keeps the existing attending flow untouched.
+ *  - "Will attend" keeps the existing attending flow untouched.
  */
 const RSVPSection = ({ lang, guest, onSubmitted }) => {
   const t = UI_TEXT[lang];
@@ -31,8 +28,8 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
   const [submittedEntry, setSubmittedEntry] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  // Wedding Gift panel: revealed ONLY after the guest picks "cannot attend".
-  const [showGift, setShowGift] = useState(false);
+  const [giftAmount, setGiftAmount] = useState('');
+  const [giftCurrency, setGiftCurrency] = useState('USD');
   const attendanceRef = useRef(null);
 
   const handleSubmit = async (e) => {
@@ -55,6 +52,8 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
           attendance: accepted ? 'confirmed' : 'declined',
           guestCount: entry.guests,
           message: formData.message,
+          giftAmount: accepted ? 0 : giftAmount,
+          giftCurrency: accepted ? '' : giftCurrency,
         });
         onSubmitted?.(accepted ? 'confirmed' : 'declined');
       } catch (err) {
@@ -75,23 +74,6 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
 
   const selectAttendance = (value) => {
     setFormData((prev) => ({ ...prev, attendance: value }));
-    setShowGift(value === 'decline');
-  };
-
-  // Back button of the gift panel: collapse it and return to the attendance
-  // selection. Attendance stays as chosen, so tapping "cannot attend" again
-  // re-opens the panel; tapping "attend" hides it.
-  const handleGiftBack = () => {
-    setShowGift(false);
-    const el = attendanceRef.current;
-    if (!el) return;
-    const reduceMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-    }
   };
 
   const validate = () => {
@@ -127,6 +109,8 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
           attendance: accepted ? 'confirmed' : 'declined',
           guestCount: entry.guests,
           message: formData.message,
+          giftAmount: accepted ? 0 : giftAmount,
+          giftCurrency: accepted ? '' : giftCurrency,
         });
         onSubmitted?.(accepted ? 'confirmed' : 'declined');
       } catch (err) {
@@ -233,16 +217,14 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 )}
               </div>
 
-              {/* ABA Pay gift card: only for guests who can't attend */}
-              {submittedEntry.attendance === 'decline' && <DeclineGiftCard lang={lang} />}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmittedEntry(null);
-                  setFormData(emptyForm);
-                  setShowGift(false);
-                }}
+               <button
+                 type="button"
+                 onClick={() => {
+                   setSubmittedEntry(null);
+                   setFormData(emptyForm);
+                   setGiftAmount('');
+                   setGiftCurrency('USD');
+                 }}
                 className={`mt-8 border border-[#34291F] px-6 py-3 text-xs tracking-[0.18em] uppercase text-[#34291F] hover:bg-[#34291F] hover:text-[#F8F4EC] transition-colors ${
                   lang === 'kh' ? 'font-khmer tracking-normal text-sm' : ''
                 }`}
@@ -296,11 +278,9 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                   ].map((option) => (
                     <button
                       key={option.value}
-                      type="button"
-                      onClick={() => selectAttendance(option.value)}
-                      aria-expanded={option.value === 'decline' ? showGift : undefined}
-                      aria-controls={option.value === 'decline' ? 'rsvp-gift-panel' : undefined}
-                      className={`py-3 px-4 border text-xs sm:text-sm tracking-wider uppercase transition-colors ${
+                       type="button"
+                       onClick={() => selectAttendance(option.value)}
+                       className={`py-3 px-4 border text-xs sm:text-sm tracking-wider uppercase transition-colors ${
                         formData.attendance === option.value
                           ? 'bg-[#34291F] text-[#F8F4EC] border-[#34291F]'
                           : 'bg-[#FFFFFF] text-[#34291F] border-[#D5B77A]/70 hover:border-[#8C6B43]'
@@ -312,30 +292,8 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                 </div>
               </div>
 
-              {/* Wedding Gift panel â€” expands directly below the attendance
-                  selection when the guest chooses "cannot attend". */}
-              <AnimatePresence initial={false}>
-                {showGift && (
-                  <motion.div
-                    id="rsvp-gift-panel"
-                    key="rsvp-gift-panel"
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                    className="overflow-hidden"
-                  >
-                    <WeddingGiftForm
-                      lang={lang}
-                      initialName={formData.fullName}
-                      onBack={handleGiftBack}
-                    />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* Existing RSVP fields (guests / message / confirm button).
-                  Kept in their own <form> so the gift form is never nested. */}
+               {/* Existing RSVP fields (guests / message / confirm button).
+                   Kept in their own <form> so the gift form is never nested. */}
               <form onSubmit={handleSubmit} noValidate className="space-y-6">
                 {formData.attendance === 'accept' && (
                   <div>
@@ -367,6 +325,59 @@ const RSVPSection = ({ lang, guest, onSubmitted }) => {
                         {errors.guests}
                       </p>
                     )}
+                  </div>
+                )}
+
+                {formData.attendance === 'decline' && (
+                  <div className="border border-[#D5B77A]/70 bg-[#F8F4EC]/60 p-4 sm:p-6 space-y-4">
+                    <div className="text-center">
+                      <img
+                        src={COUPLE_CONFIG.gift?.qrImage}
+                        alt="KHQR"
+                        className="mx-auto max-w-[200px] w-full aspect-square object-contain border border-[#D5B77A] bg-white p-2"
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      />
+                    </div>
+                    <dl className="max-w-sm mx-auto space-y-2 text-sm">
+                      <div className="border-b border-[#D5B77A]/40 pb-2">
+                        <dt className="text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold">Bank</dt>
+                        <dd className="text-[#34291F]">{COUPLE_CONFIG.gift?.bankName}</dd>
+                      </div>
+                      <div className="border-b border-[#D5B77A]/40 pb-2">
+                        <dt className="text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold">Account Holder</dt>
+                        <dd className="text-[#34291F]">{COUPLE_CONFIG.gift?.accountName}</dd>
+                      </div>
+                      {COUPLE_CONFIG.gift?.accountNumber && (
+                        <div className="border-b border-[#D5B77A]/40 pb-2">
+                          <dt className="text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold">Account Number</dt>
+                          <dd className="text-[#34291F] break-all">{COUPLE_CONFIG.gift?.accountNumber}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2">Gift Amount</label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={giftAmount}
+                          onChange={(e) => setGiftAmount(e.target.value)}
+                          placeholder="0"
+                          className="w-full bg-[#FFFFFF] border border-[#D5B77A]/70 px-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs tracking-[0.15em] uppercase text-[#8C6B43] font-semibold mb-2">Currency</label>
+                        <select
+                          value={giftCurrency}
+                          onChange={(e) => setGiftCurrency(e.target.value)}
+                          className="w-full bg-[#FFFFFF] border border-[#D5B77A]/70 px-4 py-3 text-sm text-[#34291F] focus:outline-none focus:border-[#8C6B43]"
+                        >
+                          <option value="USD">USD — $</option>
+                          <option value="KHR">KHR — ៛</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
                 )}
 

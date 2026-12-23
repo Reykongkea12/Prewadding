@@ -357,6 +357,8 @@ export async function saveRSVP(first, second) {
     guestCount,
     numberOfGuests: guestCount,
     message: String(data.message || '').trim().slice(0, MAX_TEXT_LENGTH),
+    giftAmount: Number(data.giftAmount) || 0,
+    giftCurrency: data.giftCurrency === 'KHR' ? 'KHR' : (data.giftCurrency === 'USD' ? 'USD' : ''),
     // Optional wedding photo, uploaded to Firebase Storage under
     // `wedding-gallery/` by the RSVP photo flow. When absent (no photo
     // selected) the RSVP still saves exactly as before. The client cannot set
@@ -627,12 +629,14 @@ export const GuestService = {
 
 export const RsvpService = {
   async list() { await ensureDataReady(); return getRsvps(); },
-  async submit({ guest, attendance, guestCount, numberOfGuests, message, photo }) {
+  async submit({ guest, attendance, guestCount, numberOfGuests, message, photo, giftAmount, giftCurrency }) {
     return saveRSVP(guest?.id || guest?.invitationId, {
       attendance,
       guestCount,
       numberOfGuests,
       message,
+      giftAmount,
+      giftCurrency,
       guestName: guest?.guestName || guest?.name,
       photoUrl: photo?.imageUrl || '',
       photoPath: photo?.storagePath || '',

@@ -119,7 +119,14 @@ export default function RsvpManagement() {
                     <td className="px-4 py-3 font-medium">{nameOf(r.invitationId)}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.attendance} /></td>
                     <td className="px-4 py-3">{r.attendance === 'confirmed' ? r.guestCount : '—'}</td>
-                    <td className="max-w-xs px-4 py-3 text-[#34291F]/80">{r.message || '—'}</td>
+                    <td className="max-w-xs px-4 py-3 text-[#34291F]/80">
+                      {r.message || '—'}
+                      {Number(r.giftAmount) > 0 && (
+                        <div className="mt-1 text-[#8C6B43] font-medium">
+                          💰 Gift Paid: {r.giftCurrency === 'KHR' ? Number(r.giftAmount).toLocaleString('en-US') + ' KHR' : '$' + Number(r.giftAmount).toFixed(2) + ' USD'}
+                        </div>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-[#34291F]/80">{formatDateTime(r.submittedAt)}</td>
                     <td className="px-4 py-3 text-right">
                       <button
